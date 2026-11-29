@@ -228,6 +228,39 @@ class MonitoringRoleTests(unittest.TestCase):
 
         self.assertIn('Environment="LISTEN_HOST_K3S=192.168.101.1"', rendered)
 
+
+    def test_adr_0035_k3s_listeners_default_off_and_allowlisted(self) -> None:
+        # Parallel phase of ADR 0035: additive listeners only on the k3s network, Loki fan-out only to loki-svc.
+        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        for var in (
+            "monitoring_node_exporter_k3s_bind_address",
+            "monitoring_github_runner_exporter_k3s_bind_address",
+        ):
+            self.assertIn(f'{var}: ""', defaults)
+            self.assertIn(
+                f'{var} | length == 0\n            or {var} == "192.168.101.1"', tasks
+            )
+        self.assertIn('monitoring_alloy_k3s_loki_address: ""', defaults)
+        self.assertIn(
+            'or monitoring_alloy_k3s_loki_address == "192.168.101.10:3100"', tasks
+        )
+
+    def test_runner_exporter_k3s_listener_rendered_only_when_set(self) -> None:
+        self.assertNotIn("LISTEN_HOST_K3S", render("github-runner-exporter.service.j2"))
+        rendered = render(
+            "github-runner-exporter.service.j2",
+            monitoring_github_runner_exporter_k3s_bind_address="192.168.101.1",
+        )
+        self.assertIn('Environment="LISTEN_HOST_K3S=192.168.101.1"', rendered)
+
+    def test_alloy_pushes_to_k3s_loki_only_when_set(self) -> None:
+        self.assertNotIn("192.168.101.10:3100", render("alloy.alloy.j2"))
+        rendered = render(
+            "alloy.alloy.j2", monitoring_alloy_k3s_loki_address="192.168.101.10:3100"
+        )
+        self.assertIn('url = "http://192.168.101.10:3100/loki/api/v1/push"', rendered)
+        self.assertIn('url = "http://127.0.0.1:3100/loki/api/v1/push"', rendered)
     def test_blackbox_probes_every_public_service(self) -> None:
         defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
 
@@ -454,7 +487,7 @@ class MonitoringRoleTests(unittest.TestCase):
     def test_backup_freshness_writes_atomically_into_the_textfile_dir(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         self.assertIn(
-            "--collector.textfile.directory=/host{{ monitoring_backup_textfile_dir }}",
+            "'--collector.textfile.directory=/host' ~ monitoring_backup_textfile_dir",
             tasks,
         )
 

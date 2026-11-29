@@ -22,6 +22,15 @@
           - >-
             monitoring_ntfy_relay_k3s_bind_address | length == 0
             or monitoring_ntfy_relay_k3s_bind_address == "192.168.101.1"
+          - >-
+            monitoring_node_exporter_k3s_bind_address | length == 0
+            or monitoring_node_exporter_k3s_bind_address == "192.168.101.1"
+          - >-
+            monitoring_github_runner_exporter_k3s_bind_address | length == 0
+            or monitoring_github_runner_exporter_k3s_bind_address == "192.168.101.1"
+          - >-
+            monitoring_alloy_k3s_loki_address | length == 0
+            or monitoring_alloy_k3s_loki_address == "192.168.101.10:3100"
           # Loki's only listener: loopback or the k3s VM network, never the LAN.
           - >-
             monitoring_loki_bind_address == "127.0.0.1"
@@ -401,13 +410,22 @@
           - /:/host:ro,rslave
           - /proc:/host/proc:ro
           - /sys:/host/sys:ro
-        command:
-          - --path.rootfs=/host
-          - --path.procfs=/host/proc
-          - --path.sysfs=/host/sys
-          - --web.listen-address={{ monitoring_bind_address }}:{{ monitoring_node_exporter_port }}
-          - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+)($|/)
-          - --collector.textfile.directory=/host{{ monitoring_backup_textfile_dir }}
+        # node_exporter takes --web.listen-address more than once; the k3s listener is additive.
+        command: >-
+          {{
+            [
+              '--path.rootfs=/host',
+              '--path.procfs=/host/proc',
+              '--path.sysfs=/host/sys',
+              '--web.listen-address=' ~ monitoring_bind_address ~ ':' ~ monitoring_node_exporter_port,
+              '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+)($|/)',
+              '--collector.textfile.directory=/host' ~ monitoring_backup_textfile_dir
+            ]
+            + (
+              ['--web.listen-address=' ~ monitoring_node_exporter_k3s_bind_address ~ ':' ~ monitoring_node_exporter_port]
+              if monitoring_node_exporter_k3s_bind_address | length > 0 else []
+            )
+          }}
         log_driver: json-file
         log_options: "{{ monitoring_docker_log_options }}"
 

@@ -23,6 +23,8 @@ OWNER = os.environ.get("GITHUB_OWNER", "")
 REPOSITORIES = [r for r in os.environ.get("GITHUB_REPOSITORIES", "").split(",") if r]
 TOKEN_FILE = os.environ.get("GITHUB_TOKEN_FILE", "")
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "9097"))
+# Optional second listener for k3s' Prometheus, besides loopback.
+LISTEN_HOST_K3S = os.environ.get("LISTEN_HOST_K3S", "")
 POLL_SECONDS = int(os.environ.get("POLL_SECONDS", "60"))
 MAX_RESPONSE_BYTES = 1048576
 
@@ -141,6 +143,10 @@ class MetricsHandler(BaseHTTPRequestHandler):
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
     threading.Thread(target=STATE.poll_forever, daemon=True).start()
+    if LISTEN_HOST_K3S:
+        # One server binds only one address, so the k3s listener is a second instance.
+        k3s_server = ThreadingHTTPServer((LISTEN_HOST_K3S, LISTEN_PORT), MetricsHandler)
+        threading.Thread(target=k3s_server.serve_forever, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", LISTEN_PORT), MetricsHandler).serve_forever()
 
 

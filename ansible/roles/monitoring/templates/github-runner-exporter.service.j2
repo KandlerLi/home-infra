@@ -11,6 +11,9 @@ Environment="GITHUB_OWNER={{ monitoring_github_runner_exporter_owner }}"
 Environment="GITHUB_REPOSITORIES={{ monitoring_github_runner_exporter_repositories | join(',') }}"
 Environment="GITHUB_TOKEN_FILE={{ monitoring_data_dir }}/github-runner-exporter/token"
 Environment="LISTEN_PORT={{ monitoring_github_runner_exporter_port }}"
+{% if monitoring_github_runner_exporter_k3s_bind_address | length > 0 %}
+Environment="LISTEN_HOST_K3S={{ monitoring_github_runner_exporter_k3s_bind_address }}"
+{% endif %}
 Environment="POLL_SECONDS={{ monitoring_github_runner_exporter_poll_seconds }}"
 ExecStart=/usr/bin/python3 {{ monitoring_github_runner_exporter_install_dir }}/github_runner_exporter.py
 Restart=on-failure

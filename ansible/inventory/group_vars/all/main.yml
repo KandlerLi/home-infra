@@ -58,6 +58,10 @@ monitoring_prometheus_k3s_bind_address: 192.168.101.1
 
 # Additive listener for the k3s-native Alertmanager; the ntfy relay stays on this host.
 monitoring_ntfy_relay_k3s_bind_address: 192.168.101.1
+# ADR 0035 parallel phase: k3s' Prometheus scrapes these, k3s' Loki gets the journal too.
+monitoring_node_exporter_k3s_bind_address: 192.168.101.1
+monitoring_github_runner_exporter_k3s_bind_address: 192.168.101.1
+monitoring_alloy_k3s_loki_address: 192.168.101.10:3100
 # The k3s-native Alertmanager only: listing both would double-fire every notification.
 monitoring_alertmanager_upstream: 192.168.101.10:9093
 
