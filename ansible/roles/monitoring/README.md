@@ -37,10 +37,12 @@ k3s on 2026-09-01 after all; Prometheus scrapes it over
 [`home-infra-docs`](https://github.com/KandlerLi/home-infra-docs)' history.md ("k3s learning
 cluster") for the full cutover history.
 
-Two listeners exist purely so the k3s-native pieces can reach what
-stays on this host: `monitoring_prometheus_k3s_bind_address` and
-`monitoring_ntfy_relay_k3s_bind_address` (both this role) -- additive
-(loopback keeps working; each only ever adds a second bind), both
+Additional listeners exist purely so the k3s-native pieces can reach what
+stays on this host: `monitoring_prometheus_k3s_bind_address`,
+`monitoring_ntfy_relay_k3s_bind_address`, and for k3s' own Prometheus
+during ADR 0035's parallel phase `monitoring_node_exporter_k3s_bind_address`
+and `monitoring_github_runner_exporter_k3s_bind_address` -- additive
+(loopback keeps working; each only ever adds a second bind), all
 locked to `192.168.101.1` by their own validation, never `0.0.0.0`.
 `monitoring_alertmanager_upstream` and `monitoring_blocky_upstream`
 are the other direction: a clean **switch**, not an addition -- see
@@ -58,7 +60,10 @@ when an HDD is what failed. Alloy runs as its own account in the
 and its UI stays on loopback. Loki has a single HTTP listener,
 `monitoring_loki_bind_address`, either loopback or `192.168.101.1` (validated),
 so k3s-apps' Alloy (pod logs) and Grafana reach it over the k3s network
-only, never the LAN. Its gRPC port stays on loopback.
+only, never the LAN. Its gRPC port stays on loopback. During ADR 0035's
+parallel phase `monitoring_alloy_k3s_loki_address` (only `192.168.101.10:3100`,
+k3s' `loki-svc`, passes validation) makes Alloy push the journal to k3s' Loki
+as well.
 
 `monitoring_k3s_node_health_enabled` (default `false`) is the reverse
 direction of the two listeners above: this Prometheus reaching *into*

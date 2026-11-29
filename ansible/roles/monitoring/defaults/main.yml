@@ -18,6 +18,8 @@ monitoring_node_exporter_port: 9100
 monitoring_node_exporter_memory_limit: 128M
 monitoring_node_exporter_cpu_limit: 0.5
 monitoring_node_exporter_pids_limit: 64
+# Additional listener for k3s' Prometheus (ADR 0035); only 192.168.101.1 passes validation.
+monitoring_node_exporter_k3s_bind_address: ""
 
 # cAdvisor runs as root in its container: it reads /var/lib/docker and the cgroup tree.
 monitoring_cadvisor_container_name: cadvisor
@@ -126,6 +128,8 @@ monitoring_alloy_pids_limit: 128
 monitoring_alloy_container_user: monitoring-alloy
 # How far back Alloy reads on its very first start; afterwards it resumes from its saved position.
 monitoring_alloy_journal_max_age: 168h
+# k3s' Loki (ADR 0035): during the parallel phase the journal goes to both; only loki-svc's address passes validation.
+monitoring_alloy_k3s_loki_address: ""
 
 # A clean switch: listing both Alertmanagers would double-fire every notification.
 monitoring_alertmanager_upstream: 127.0.0.1:9093
@@ -155,6 +159,8 @@ monitoring_github_runner_exporter_port: 9097
 monitoring_github_runner_exporter_poll_seconds: 60
 monitoring_github_runner_exporter_service_user: monitoring-github-runner-exporter
 monitoring_github_runner_exporter_install_dir: /usr/local/lib/monitoring/github-runner-exporter
+# Additional listener for k3s' Prometheus (ADR 0035); only 192.168.101.1 passes validation.
+monitoring_github_runner_exporter_k3s_bind_address: ""
 
 # Credentials from ses-relay's Terraform outputs, stored in Secrets Manager.
 monitoring_ses_smtp_host: email-smtp.eu-central-1.amazonaws.com
