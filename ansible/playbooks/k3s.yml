@@ -11,8 +11,8 @@
     - role: k3s_node
       # node-1 runs everything except the CI runners and needed the CPU headroom.
       k3s_node_vm_vcpus: 3
-      # Paperless-ngx OCR peaks (ADR 0023); 6.1 GiB peak used after Minecraft left (2026-11-27).
-      k3s_node_vm_memory_mb: 10240
+      # Paperless-ngx OCR peaks (ADR 0023) plus Prometheus/Loki/blackbox from the host (ADR 0035).
+      k3s_node_vm_memory_mb: 12288
       # Every app image lives here; 40 GiB hit the 85% disk alert on 2026-11-16. The qcow2 is sparse.
       k3s_node_vm_disk_size_gb: 80
       # On the SSD (tracker #40).
