@@ -100,12 +100,16 @@ groups:
         annotations:
           summary: "Blocky's query log hasn't recorded a new DNS query in over 10 minutes"
           description: >-
-            Either the postgres_exporter scrape target itself is down
-            (absent()), or Blocky's own writer silently stopped logging
-            after a Postgres restart -- Blocky itself is very likely
-            still resolving DNS fine either way. Check the blocky Pod's
-            own postgres/postgres-exporter container logs; restarting
-            the blocky Pod forces Blocky to reconnect its writer.
+            First check sum(increase(blocky_query_total[10m])). If it is
+            0 or absent, no client reaches Blocky: the FRITZ!Box most
+            likely switched to its fallback DNS during a Blocky outage
+            and stayed there. Re-save its DNSv4 setting
+            (192.168.178.100). If queries are flowing, either the
+            postgres_exporter scrape target is down (absent()) or
+            Blocky's writer silently stopped logging after a Postgres
+            restart. Check the blocky Pod's postgres/postgres-exporter
+            container logs; restarting the blocky Pod forces Blocky to
+            reconnect its writer.
 
 {# kube-state-metrics is only scraped alongside k3s node health. #}
 {% set backup_cronjobs = monitoring_backup_k3s_cronjobs if monitoring_k3s_node_health_enabled | bool else [] %}
