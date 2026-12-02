@@ -9,9 +9,9 @@ monitoring_data_dir: /var/lib/monitoring
 # node_exporter. Every container runs network_mode: host (ADR 0017), so scrapes use 127.0.0.1.
 monitoring_node_exporter_container_name: node-exporter
 monitoring_node_exporter_image_name: prom/node-exporter
-monitoring_node_exporter_image_tag: v1.12.1
+monitoring_node_exporter_image_tag: v1.13.1
 monitoring_node_exporter_image_digest: >-
-  sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+  sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
 monitoring_node_exporter_image: >-
   {{ monitoring_node_exporter_image_name }}:{{ monitoring_node_exporter_image_tag }}@{{ monitoring_node_exporter_image_digest }}
 monitoring_node_exporter_port: 9100
@@ -24,9 +24,9 @@ monitoring_node_exporter_k3s_bind_address: ""
 # cAdvisor runs as root in its container: it reads /var/lib/docker and the cgroup tree.
 monitoring_cadvisor_container_name: cadvisor
 monitoring_cadvisor_image_name: ghcr.io/google/cadvisor
-monitoring_cadvisor_image_tag: v0.61.0
+monitoring_cadvisor_image_tag: v0.61.1
 monitoring_cadvisor_image_digest: >-
-  sha256:448ca9b1ce0d3f2eb7563938030908a4b81ddfe959a3fe5e62f691fd4b2cb417
+  sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
 monitoring_cadvisor_image: >-
   {{ monitoring_cadvisor_image_name }}:{{ monitoring_cadvisor_image_tag }}@{{ monitoring_cadvisor_image_digest }}
 # Not 8080: that is Nextcloud AIO's admin interface.
@@ -96,9 +96,9 @@ monitoring_prometheus_k3s_bind_address: ""
 monitoring_loki_enabled: false
 monitoring_loki_container_name: loki
 monitoring_loki_image_name: grafana/loki
-monitoring_loki_image_tag: 3.7.10
+monitoring_loki_image_tag: 3.7.11
 monitoring_loki_image_digest: >-
-  sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
+  sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
 monitoring_loki_image: >-
   {{ monitoring_loki_image_name }}:{{ monitoring_loki_image_tag }}@{{ monitoring_loki_image_digest }}
 # Loki has one HTTP listener: 192.168.101.1 when k3s pushes to it, else loopback.

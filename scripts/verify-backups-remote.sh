@@ -8,7 +8,7 @@ red_hdd=/mnt/red-hdd
 borg_image=ghcr.io/nextcloud-releases/aio-borgbackup:latest
 authelia_image=ghcr.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
 # Same image as k3s-apps' nextcloud-backup CronJob.
-postgres_image=postgres:18-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+postgres_image=postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
 nextcloud_data_dir=/mnt/black-hdd/nextcloud
 
 IFS= read -r BORG_PASSPHRASE || BORG_PASSPHRASE=""
