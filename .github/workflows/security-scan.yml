@@ -19,9 +19,9 @@ jobs:
       matrix:
         include:
           - name: node-exporter
-            ref: prom/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+            ref: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
           - name: cadvisor
-            ref: ghcr.io/google/cadvisor:v0.61.0@sha256:448ca9b1ce0d3f2eb7563938030908a4b81ddfe959a3fe5e62f691fd4b2cb417
+            ref: ghcr.io/google/cadvisor:v0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
           - name: blackbox-exporter
             ref: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
           - name: prometheus
@@ -29,7 +29,7 @@ jobs:
           # Not digest-pinned (AIO recommends :latest), so this entry drifts with :latest.
           - name: nextcloud-aio
             ref: ghcr.io/nextcloud-releases/all-in-one:latest
-    uses: KandlerLi/gha-common/.github/workflows/trivy-image.yml@v2.0.0
+    uses: KandlerLi/gha-common/.github/workflows/trivy-image.yml@v2.1.1
     with:
       image_name: ${{ matrix.name }}
       image_ref: ${{ matrix.ref }}
@@ -42,6 +42,6 @@ jobs:
       packages: read
 
   gitleaks:
-    uses: KandlerLi/gha-common/.github/workflows/gitleaks.yml@v2.0.0
+    uses: KandlerLi/gha-common/.github/workflows/gitleaks.yml@v2.1.1
     permissions:
       contents: read

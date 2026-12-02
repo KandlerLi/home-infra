@@ -19,5 +19,5 @@ botocore[crt]>=1.35.0
 # function that actually renders, which the tests never call. Same
 # reasoning that kept playwright out of this file before it.
 openpyxl==3.1.5
-plotly==7.1.0
+plotly==7.2.0
 requests==2.34.2
