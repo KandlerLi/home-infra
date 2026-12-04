@@ -82,14 +82,6 @@ monitoring_github_runner_exporter_install_dir: /usr/local/lib/monitoring/github-
 # Additional listener for k3s' Prometheus (ADR 0035); only 192.168.101.1 passes validation.
 monitoring_github_runner_exporter_k3s_bind_address: ""
 
-# Credentials from ses-relay's Terraform outputs, stored in Secrets Manager.
-monitoring_ses_smtp_host: email-smtp.eu-central-1.amazonaws.com
-monitoring_ses_smtp_port: 587
-monitoring_ses_smtp_username: ""
-monitoring_ses_smtp_password: ""
-monitoring_ses_from_address: alerts@jkandler.de
-monitoring_alert_email: julian.kandler@outlook.com
-
 # Backup freshness: each marker file is only written on success. See backup-freshness.sh.j2.
 monitoring_backup_markers:
   # The nextcloud_storage role's restic unit touches it after backup, forget and check.

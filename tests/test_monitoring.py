@@ -41,11 +41,15 @@ class MonitoringRoleTests(unittest.TestCase):
         defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
 
         self.assertIn('monitoring_ntfy_topic: ""', defaults)
-        self.assertIn('monitoring_ses_smtp_username: ""', defaults)
-        self.assertIn('monitoring_ses_smtp_password: ""', defaults)
         self.assertIn("monitoring_ntfy_topic | trim | length >= 20", tasks)
-        self.assertIn("monitoring_ses_smtp_username | trim | length > 0", tasks)
-        self.assertIn("monitoring_ses_smtp_password | trim | length > 0", tasks)
+
+    def test_ses_credentials_are_not_read_on_the_host(self) -> None:
+        # Only k3s sends email; the host has no use for the SES password.
+        site = (PROJECT_ROOT / "ansible/playbooks/site.yml").read_text(encoding="utf-8")
+        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
+
+        self.assertNotIn("monitoring_ses_smtp", site)
+        self.assertNotIn("monitoring_ses_smtp", defaults)
 
     def test_every_container_uses_host_networking_consistently(self) -> None:
         # Mixed networking breaks scrapes: 127.0.0.1 in a bridge container is its own loopback.
@@ -183,6 +187,24 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertIn("ProtectSystem=strict", unit)
         self.assertIn("ReadWritePaths=/var/lib/monitoring/node-exporter-textfile", unit)
         self.assertIn("PrivateNetwork=true", unit)
+
+class SecurityScanCoverageTests(unittest.TestCase):
+    def test_every_pinned_image_is_scanned_at_its_pinned_digest(self) -> None:
+        defaults = yaml.safe_load((ROLE_ROOT / "defaults/main.yml").read_text())
+        scan = yaml.safe_load(
+            (PROJECT_ROOT / ".github/workflows/security-scan.yml").read_text()
+        )
+        scanned = {e["ref"] for e in scan["jobs"]["trivy-image"]["strategy"]["matrix"]["include"]}
+
+        for component in ("node_exporter", "cadvisor", "alloy"):
+            with self.subTest(component=component):
+                ref = "{}:{}@{}".format(
+                    defaults[f"monitoring_{component}_image_name"],
+                    defaults[f"monitoring_{component}_image_tag"],
+                    defaults[f"monitoring_{component}_image_digest"].strip(),
+                )
+                self.assertIn(ref, scanned)
+
 
 class GrafanaK3sMigrationTests(unittest.TestCase):
     def test_no_container_image_or_verify_tasks_remain(self) -> None:
