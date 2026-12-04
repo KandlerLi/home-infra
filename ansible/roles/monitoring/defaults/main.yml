@@ -35,85 +35,8 @@ monitoring_cadvisor_memory_limit: 256M
 monitoring_cadvisor_cpu_limit: 0.5
 monitoring_cadvisor_pids_limit: 128
 
-# blackbox_exporter covers reachability and certificate expiry in one tool.
-monitoring_blackbox_exporter_container_name: blackbox-exporter
-monitoring_blackbox_exporter_image_name: prom/blackbox-exporter
-monitoring_blackbox_exporter_image_tag: v0.29.1
-monitoring_blackbox_exporter_image_digest: >-
-  sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
-monitoring_blackbox_exporter_image: >-
-  {{ monitoring_blackbox_exporter_image_name }}:{{ monitoring_blackbox_exporter_image_tag }}@{{ monitoring_blackbox_exporter_image_digest }}
-monitoring_blackbox_exporter_port: 9115
-monitoring_blackbox_exporter_memory_limit: 64M
-monitoring_blackbox_exporter_cpu_limit: 0.25
-monitoring_blackbox_exporter_pids_limit: 32
-
-# Probed for reachability and, for https://, certificate expiry. See ADR 0019.
-monitoring_probe_targets:
-  - https://nextcloud.jkandler.de/
-  - https://www.jkandler.de/
-  - http://jkandler.de/
-  # Paperless-ngx (ADR 0023): public login page.
-  - https://docs.jkandler.de/accounts/login/
-  # Authelia's own health endpoint: every forward_auth route and OIDC login depends on it.
-  - https://auth.jkandler.de/api/health
-
-# Behind Authelia forward-auth, so probed with http_2xx_or_401. See ADR 0019.
-monitoring_probe_targets_authenticated:
-  - https://argo.jkandler.de/
-
-# Stalwart's mail ports, each with the blackbox module that speaks its protocol up to a verified TLS handshake.
-# Clients use stalwart.jkandler.de (its certificate's only name); port 25 is probed via the MX host jkandler.de.
-monitoring_probe_targets_tcp:
-  - target: jkandler.de:25
-    module: smtp_starttls
-  - target: stalwart.jkandler.de:465
-    module: smtps
-  - target: stalwart.jkandler.de:993
-    module: imaps
-
-monitoring_prometheus_container_name: prometheus
-monitoring_prometheus_image_name: prom/prometheus
-monitoring_prometheus_image_tag: v3.16.0
-monitoring_prometheus_image_digest: >-
-  sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
-monitoring_prometheus_image: >-
-  {{ monitoring_prometheus_image_name }}:{{ monitoring_prometheus_image_tag }}@{{ monitoring_prometheus_image_digest }}
-monitoring_prometheus_port: 9090
-monitoring_prometheus_memory_limit: 512M
-monitoring_prometheus_cpu_limit: 1.0
-monitoring_prometheus_pids_limit: 128
-monitoring_prometheus_scrape_interval: 30s
-# Root disk, not the busy HDD; retention bounded by time and size.
-monitoring_prometheus_retention_time: 30d
-monitoring_prometheus_retention_size: 2GB
-monitoring_prometheus_container_user: monitoring-prometheus
-
-# Additional listener for the k3s-native Grafana; only 192.168.101.1 passes validation.
-monitoring_prometheus_k3s_bind_address: ""
-
-# Log aggregation: Loki stores, Alloy ships this host's journal; k3s-apps' Alloy pushes pod logs.
-monitoring_loki_enabled: false
-monitoring_loki_container_name: loki
-monitoring_loki_image_name: grafana/loki
-monitoring_loki_image_tag: 3.7.11
-monitoring_loki_image_digest: >-
-  sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
-monitoring_loki_image: >-
-  {{ monitoring_loki_image_name }}:{{ monitoring_loki_image_tag }}@{{ monitoring_loki_image_digest }}
-# Loki has one HTTP listener: 192.168.101.1 when k3s pushes to it, else loopback.
-monitoring_loki_bind_address: 127.0.0.1
-monitoring_loki_port: 3100
-monitoring_loki_grpc_port: 9095
-monitoring_loki_memory_limit: 512M
-monitoring_loki_cpu_limit: 1.0
-monitoring_loki_pids_limit: 256
-# Root disk like Prometheus: readable even when an HDD is the thing that failed. Time-based only.
-monitoring_loki_retention_period: 720h
-# Log-based alert rules (files/loki-rules), sent to monitoring_alertmanager_upstream; opt-in per rule file.
-monitoring_loki_minecraft_alerts_enabled: false
-monitoring_loki_container_user: monitoring-loki
-
+# Alloy ships this host's journal to k3s' Loki (ADR 0035); k3s-apps' Alloy ships the Pod logs.
+monitoring_alloy_enabled: false
 monitoring_alloy_container_name: alloy
 monitoring_alloy_image_name: grafana/alloy
 monitoring_alloy_image_tag: v1.22.0
@@ -128,11 +51,8 @@ monitoring_alloy_pids_limit: 128
 monitoring_alloy_container_user: monitoring-alloy
 # How far back Alloy reads on its very first start; afterwards it resumes from its saved position.
 monitoring_alloy_journal_max_age: 168h
-# k3s' Loki (ADR 0035): during the parallel phase the journal goes to both; only loki-svc's address passes validation.
-monitoring_alloy_k3s_loki_address: ""
-
-# A clean switch: listing both Alertmanagers would double-fire every notification.
-monitoring_alertmanager_upstream: 127.0.0.1:9093
+# k3s' loki-svc, the only value that passes validation.
+monitoring_alloy_loki_address: 192.168.101.10:3100
 
 # Dual-channel alerting (ntfy and email), so one broken channel never means silence. See ADR 0019.
 
@@ -170,45 +90,6 @@ monitoring_ses_smtp_password: ""
 monitoring_ses_from_address: alerts@jkandler.de
 monitoring_alert_email: julian.kandler@outlook.com
 
-# Alert thresholds, per ADR 0017's four scope areas.
-monitoring_alert_disk_full_percent: 85
-monitoring_alert_cert_expiry_days: 14
-
-# Blocky is k3s-native and always on.
-monitoring_blocky_enabled: true
-monitoring_blocky_http_port: 4000
-# A clean switch, like monitoring_alertmanager_upstream.
-monitoring_blocky_upstream: "127.0.0.1:{{ monitoring_blocky_http_port }}"
-
-# Blocky's log writer never reconnects; this exporter lets alert_rules catch a silent gap.
-monitoring_blocky_postgres_exporter_port: 9187
-monitoring_blocky_postgres_exporter_upstream: "192.168.101.10:{{ monitoring_blocky_postgres_exporter_port }}"
-
-# Per-k3s-node visibility; off until k3s-apps' node_exporter module runs.
-monitoring_k3s_node_health_enabled: false
-# node-exporter uses host networking, so each node's own IP:9100 is the target.
-monitoring_k3s_node_exporter_targets:
-  - address: 192.168.101.10:9100
-    node: k3s-node-1
-  - address: 192.168.101.11:9100
-    node: k3s-node-2
-  - address: 192.168.101.12:9100
-    node: k3s-node-3
-monitoring_k3s_kube_state_metrics_upstream: 192.168.101.10:8080
-
-# Per-Pod CPU/memory from each kubelet's cAdvisor; the token comes from Secrets Manager.
-monitoring_k3s_kubelet_metrics_enabled: false
-monitoring_k3s_kubelet_token: ""
-monitoring_k3s_kubelet_targets:
-  - address: 192.168.101.10:10250
-    node: k3s-node-1
-  - address: 192.168.101.11:10250
-    node: k3s-node-2
-  - address: 192.168.101.12:10250
-    node: k3s-node-3
-# Token and k3s server CA, mounted read-only into Prometheus.
-monitoring_k3s_kubelet_dir: "{{ monitoring_data_dir }}/prometheus-k3s"
-
 # Backup freshness: each marker file is only written on success. See backup-freshness.sh.j2.
 monitoring_backup_markers:
   # The nextcloud_storage role's restic unit touches it after backup, forget and check.
@@ -217,14 +98,6 @@ monitoring_backup_markers:
   # The newest world tarball from k3s-apps' Minecraft backup sidecar (minecraft_backup role).
   - name: minecraft-backup
     path: /mnt/red-hdd/minecraft-backup/*.tar.gz
-monitoring_backup_k3s_cronjobs:
-  - authelia-backup
-  - nextcloud-backup
-  - paperless-export
-  - stalwart-backup
-  - vaultwarden-backup
-  - vikunja-backup
-monitoring_backup_max_age_hours: 26
 monitoring_backup_textfile_dir: "{{ monitoring_data_dir }}/node-exporter-textfile"
 monitoring_backup_freshness_script: /usr/local/lib/monitoring/backup-freshness.sh
 

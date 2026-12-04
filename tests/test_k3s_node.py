@@ -697,10 +697,6 @@ class K3sNodeTests(unittest.TestCase):
             encoding="utf-8"
         )
         defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-        monitoring = (
-            PROJECT_ROOT / "ansible/roles/monitoring/defaults/main.yml"
-        ).read_text(encoding="utf-8")
-
         dropin = tasks.split("Set kubelet image garbage collection thresholds", 1)[
             1
         ].split("- name:", 1)[0]
@@ -714,9 +710,8 @@ class K3sNodeTests(unittest.TestCase):
 
         high = value(defaults, "k3s_node_image_gc_high_threshold_percent")
         low = value(defaults, "k3s_node_image_gc_low_threshold_percent")
-        alert = value(monitoring, "monitoring_alert_disk_full_percent")
         self.assertLess(low, high)
-        self.assertLess(high, alert)
+        # Keep high below K3sNodeDiskAlmostFull's 85% in k3s-apps' alert_rules.yml.
 
         restart = tasks.split("Restart k3s when its binary, config, or unit changed", 1)[1]
         self.assertIn("k3s_node_kubelet_image_gc_dropin.changed", restart)

@@ -12,13 +12,8 @@
           - monitoring_ses_smtp_username | trim != "CHANGE_ME"
           - monitoring_ses_smtp_password | trim | length > 0
           - monitoring_ses_smtp_password | trim != "CHANGE_ME"
-          - monitoring_probe_targets | length > 0
           - monitoring_ntfy_relay_port | int > 1024
-          # Additive: the scrape targets still need the loopback listener.
-          - >-
-            monitoring_prometheus_k3s_bind_address | length == 0
-            or monitoring_prometheus_k3s_bind_address == "192.168.101.1"
-          # Additive, like Prometheus's second listener.
+          # Additive: the relay keeps its loopback listener.
           - >-
             monitoring_ntfy_relay_k3s_bind_address | length == 0
             or monitoring_ntfy_relay_k3s_bind_address == "192.168.101.1"
@@ -28,61 +23,15 @@
           - >-
             monitoring_github_runner_exporter_k3s_bind_address | length == 0
             or monitoring_github_runner_exporter_k3s_bind_address == "192.168.101.1"
-          - >-
-            monitoring_alloy_k3s_loki_address | length == 0
-            or monitoring_alloy_k3s_loki_address == "192.168.101.10:3100"
-          # Loki's only listener: loopback or the k3s VM network, never the LAN.
-          - >-
-            monitoring_loki_bind_address == "127.0.0.1"
-            or monitoring_loki_bind_address == "192.168.101.1"
-          # A clean switch: both Alertmanagers would double-fire.
-          - >-
-            monitoring_alertmanager_upstream == "127.0.0.1:9093"
-            or monitoring_alertmanager_upstream == "192.168.101.10:9093"
-          # A clean switch, like the Alertmanager upstream.
-          - >-
-            monitoring_blocky_upstream == "127.0.0.1:" ~ monitoring_blocky_http_port
-            or monitoring_blocky_upstream == "192.168.101.10:" ~ monitoring_blocky_http_port
+          # The journal goes only to k3s' Loki (ADR 0035).
+          - monitoring_alloy_loki_address == "192.168.101.10:3100"
         fail_msg: >-
           Configure monitoring_ntfy_topic and the SES SMTP credentials
           (from KandlerLi/ses-relay's outputs) through SOPS before the first
-          deploy, keep monitoring_prometheus_k3s_bind_address and
-          monitoring_ntfy_relay_k3s_bind_address empty or pinned to the
-          k3s VM's isolated network address, and keep
-          monitoring_alertmanager_upstream and monitoring_blocky_upstream
-          each pointed at either the homeserver's own instance or
-          KandlerLi/k3s-apps' one, never both.
+          deploy, keep the *_k3s_bind_address listeners empty or pinned to
+          the k3s VM's isolated network address, and point
+          monitoring_alloy_loki_address at k3s' Loki.
       no_log: true
-
-    - name: Validate kubelet scrape token
-      ansible.builtin.assert:
-        that:
-          - monitoring_k3s_kubelet_token | trim | length > 0
-        fail_msg: >-
-          Copy monitoring_k3s_kubelet_token into home-infra/prometheus
-          first: see secrets-manager's runbook for that secret.
-      no_log: true
-      when: monitoring_k3s_kubelet_metrics_enabled | bool
-
-    - name: Create monitoring service accounts
-      ansible.builtin.user:
-        name: "{{ item }}"
-        system: true
-        create_home: false
-        shell: /usr/sbin/nologin
-      loop:
-        - "{{ monitoring_prometheus_container_user }}"
-
-    # getent replaces, not accumulates, looped keys: don't loop this. See ADR 0019.
-    - name: Read Prometheus service account
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ monitoring_prometheus_container_user }}"
-
-    - name: Record Prometheus runtime identity
-      ansible.builtin.set_fact:
-        monitoring_prometheus_uid: >-
-          {{ ansible_facts.getent_passwd[monitoring_prometheus_container_user][1] }}
 
     # Not a container, so systemd takes the plain username.
     - name: Create ntfy relay service account
@@ -109,12 +58,6 @@
         group: "{{ item.owner }}"
         mode: "0750"
       loop:
-        - path: "{{ monitoring_config_dir }}/blackbox"
-          owner: root
-        - path: "{{ monitoring_data_dir }}/prometheus"
-          owner: "{{ monitoring_prometheus_container_user }}"
-        - path: "{{ monitoring_k3s_kubelet_dir }}"
-          owner: "{{ monitoring_prometheus_container_user }}"
         - path: "{{ monitoring_data_dir }}/ntfy-relay"
           owner: "{{ monitoring_ntfy_relay_service_user }}"
       loop_control:
@@ -129,8 +72,18 @@
         group: root
         mode: "0755"
 
-    # Removed, not stopped, so an unrelated run can't resurrect the retired containers.
-    - name: Remove retired local Grafana/Alertmanager state
+    # Prometheus, blackbox and Loki run in k3s since ADR 0035's switch. Removed, not stopped.
+    - name: Remove retired host Prometheus, blackbox and Loki containers
+      community.docker.docker_container:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - prometheus
+        - blackbox-exporter
+        - loki
+
+    # Their data dirs (prometheus, loki) stay for a rollback until ADR 0035's last step.
+    - name: Remove retired local monitoring state
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
@@ -140,6 +93,13 @@
         - "{{ monitoring_data_dir }}/secrets"
         - "{{ monitoring_config_dir }}/alertmanager.yml"
         - "{{ monitoring_data_dir }}/alertmanager"
+        - "{{ monitoring_config_dir }}/prometheus.yml"
+        - "{{ monitoring_config_dir }}/alert_rules.yml"
+        - "{{ monitoring_config_dir }}/blackbox"
+        - "{{ monitoring_config_dir }}/loki.yml"
+        # Held the kubelet scrape token; k3s' Prometheus uses its ServiceAccount instead.
+        - "{{ monitoring_data_dir }}/prometheus-k3s"
+        - "{{ monitoring_data_dir }}/loki/rules"
 
     - name: Install ntfy topic file for the relay
       ansible.builtin.copy:
@@ -320,58 +280,6 @@
         enabled: true
         state: started
 
-    - name: Install kubelet scrape token for Prometheus
-      ansible.builtin.copy:
-        content: "{{ monitoring_k3s_kubelet_token | trim }}"
-        dest: "{{ monitoring_k3s_kubelet_dir }}/kubelet-token"
-        owner: "{{ monitoring_prometheus_container_user }}"
-        group: "{{ monitoring_prometheus_container_user }}"
-        mode: "0400"
-      no_log: true
-      when: monitoring_k3s_kubelet_metrics_enabled | bool
-
-    - name: Remove kubelet scrape token when the scrape is off
-      ansible.builtin.file:
-        path: "{{ monitoring_k3s_kubelet_dir }}/kubelet-token"
-        state: absent
-      when: not monitoring_k3s_kubelet_metrics_enabled | bool
-
-    # Public certificate; it signs every kubelet's serving certificate.
-    - name: Install k3s server CA for the kubelet scrape
-      ansible.builtin.copy:
-        src: k3s-server-ca.crt
-        dest: "{{ monitoring_k3s_kubelet_dir }}/server-ca.crt"
-        owner: root
-        group: root
-        mode: "0644"
-
-    - name: Install Prometheus scrape configuration
-      ansible.builtin.template:
-        src: prometheus.yml.j2
-        dest: "{{ monitoring_config_dir }}/prometheus.yml"
-        owner: root
-        group: root
-        mode: "0644"
-      register: monitoring_prometheus_config
-
-    - name: Install Prometheus alert rules
-      ansible.builtin.template:
-        src: alert_rules.yml.j2
-        dest: "{{ monitoring_config_dir }}/alert_rules.yml"
-        owner: root
-        group: root
-        mode: "0644"
-      register: monitoring_alert_rules_config
-
-    - name: Install blackbox_exporter configuration
-      ansible.builtin.template:
-        src: blackbox.yml.j2
-        dest: "{{ monitoring_config_dir }}/blackbox/blackbox.yml"
-        owner: root
-        group: root
-        mode: "0644"
-      register: monitoring_blackbox_config
-
     # Pull by digest alone: see ADR 0019 for the endless "changed" this avoids.
     - name: Pull pinned monitoring images
       community.docker.docker_image:
@@ -383,10 +291,6 @@
           digest: "{{ monitoring_node_exporter_image_digest }}"
         - name: "{{ monitoring_cadvisor_image_name }}"
           digest: "{{ monitoring_cadvisor_image_digest }}"
-        - name: "{{ monitoring_blackbox_exporter_image_name }}"
-          digest: "{{ monitoring_blackbox_exporter_image_digest }}"
-        - name: "{{ monitoring_prometheus_image_name }}"
-          digest: "{{ monitoring_prometheus_image_digest }}"
       loop_control:
         label: "{{ item.name }}@{{ item.digest }}"
 
@@ -470,124 +374,15 @@
         log_driver: json-file
         log_options: "{{ monitoring_docker_log_options }}"
 
-    - name: Ensure blackbox_exporter container is running
-      community.docker.docker_container:
-        name: "{{ monitoring_blackbox_exporter_container_name }}"
-        image: "{{ monitoring_blackbox_exporter_image }}"
-        state: started
-        recreate: "{{ monitoring_blackbox_config.changed }}"
-        restart_policy: "{{ monitoring_restart_policy }}"
-        network_mode: host
-        read_only: true
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        memory: "{{ monitoring_blackbox_exporter_memory_limit }}"
-        cpus: "{{ monitoring_blackbox_exporter_cpu_limit }}"
-        pids_limit: "{{ monitoring_blackbox_exporter_pids_limit }}"
-        volumes:
-          - "{{ monitoring_config_dir }}/blackbox/blackbox.yml:/config/blackbox.yml:ro"
-        command:
-          - --config.file=/config/blackbox.yml
-          - --web.listen-address={{ monitoring_bind_address }}:{{ monitoring_blackbox_exporter_port }}
-        log_driver: json-file
-        log_options: "{{ monitoring_docker_log_options }}"
-
-    - name: Ensure Prometheus container is running
-      community.docker.docker_container:
-        name: "{{ monitoring_prometheus_container_name }}"
-        image: "{{ monitoring_prometheus_image }}"
-        state: started
-        recreate: >-
-          {{ monitoring_prometheus_config.changed
-             or monitoring_alert_rules_config.changed }}
-        restart_policy: "{{ monitoring_restart_policy }}"
-        network_mode: host
-        user: "{{ monitoring_prometheus_uid }}:0"
-        read_only: true
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        memory: "{{ monitoring_prometheus_memory_limit }}"
-        cpus: "{{ monitoring_prometheus_cpu_limit }}"
-        pids_limit: "{{ monitoring_prometheus_pids_limit }}"
-        volumes:
-          - "{{ monitoring_config_dir }}/prometheus.yml:/etc/prometheus/prometheus.yml:ro"
-          - "{{ monitoring_config_dir }}/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro"
-          - "{{ monitoring_data_dir }}/prometheus:/prometheus"
-          - "{{ monitoring_k3s_kubelet_dir }}:/etc/prometheus/k3s:ro"
-        tmpfs:
-          - /tmp:rw,noexec,nosuid,nodev,size=32m
-        comparisons:
-          volumes: strict
-        command: >-
-          {{
-            [
-              '--config.file=/etc/prometheus/prometheus.yml',
-              '--storage.tsdb.path=/prometheus',
-              '--storage.tsdb.retention.time=' + monitoring_prometheus_retention_time,
-              '--storage.tsdb.retention.size=' + monitoring_prometheus_retention_size,
-              '--web.listen-address=' + monitoring_bind_address + ':' + monitoring_prometheus_port | string
-            ]
-            + (
-              [
-                '--web.listen-address=' + monitoring_prometheus_k3s_bind_address
-                + ':' + monitoring_prometheus_port | string
-              ]
-              if monitoring_prometheus_k3s_bind_address | length > 0
-              else []
-            )
-          }}
-        healthcheck:
-          test:
-            - CMD
-            - wget
-            - --spider
-            - --quiet
-            - http://127.0.0.1:9090/-/ready
-          interval: 30s
-          timeout: 5s
-          retries: 5
-          start_period: 30s
-        log_driver: json-file
-        log_options: "{{ monitoring_docker_log_options }}"
-
-    - name: Verify Prometheus is ready on host loopback
-      ansible.builtin.uri:
-        url: "http://{{ monitoring_bind_address }}:{{ monitoring_prometheus_port }}/-/ready"
-        method: GET
-        status_code: 200
-      register: monitoring_prometheus_ready
-      retries: 60
-      delay: 2
-      until: monitoring_prometheus_ready.status == 200
-      when: not ansible_check_mode
-
-    - name: Configure log aggregation
-      when: monitoring_loki_enabled | bool
+    - name: Ship the host journal to k3s' Loki
+      when: monitoring_alloy_enabled | bool
       block:
-        - name: Create Loki and Alloy service accounts
+        - name: Create Alloy service account
           ansible.builtin.user:
-            name: "{{ item }}"
+            name: "{{ monitoring_alloy_container_user }}"
             system: true
             create_home: false
             shell: /usr/sbin/nologin
-          loop:
-            - "{{ monitoring_loki_container_user }}"
-            - "{{ monitoring_alloy_container_user }}"
-
-        # Separate lookups: getent replaces, not accumulates, looped keys.
-        - name: Read Loki service account
-          ansible.builtin.getent:
-            database: passwd
-            key: "{{ monitoring_loki_container_user }}"
-
-        - name: Record Loki runtime identity
-          ansible.builtin.set_fact:
-            monitoring_loki_uid: >-
-              {{ ansible_facts.getent_passwd[monitoring_loki_container_user][1] }}
 
         - name: Read Alloy service account
           ansible.builtin.getent:
@@ -610,54 +405,13 @@
             monitoring_journal_gid: >-
               {{ ansible_facts.getent_group['systemd-journal'][1] }}
 
-        - name: Create Loki and Alloy directories
+        - name: Create Alloy directory
           ansible.builtin.file:
-            path: "{{ item.path }}"
+            path: "{{ monitoring_data_dir }}/alloy"
             state: directory
-            owner: "{{ item.owner }}"
-            group: "{{ item.owner }}"
+            owner: "{{ monitoring_alloy_container_user }}"
+            group: "{{ monitoring_alloy_container_user }}"
             mode: "0750"
-          loop:
-            - path: "{{ monitoring_data_dir }}/loki"
-              owner: "{{ monitoring_loki_container_user }}"
-            - path: "{{ monitoring_data_dir }}/alloy"
-              owner: "{{ monitoring_alloy_container_user }}"
-          loop_control:
-            label: "{{ item.path }}"
-
-        - name: Create Loki's rule directory for the default tenant
-          ansible.builtin.file:
-            path: "{{ monitoring_data_dir }}/loki/rules/fake"
-            state: directory
-            owner: "{{ monitoring_loki_container_user }}"
-            group: "{{ monitoring_loki_container_user }}"
-            mode: "0750"
-          when: monitoring_loki_minecraft_alerts_enabled | bool
-
-        - name: Install the Minecraft login alert rules
-          ansible.builtin.copy:
-            src: loki-rules/minecraft.yml
-            dest: "{{ monitoring_data_dir }}/loki/rules/fake/minecraft.yml"
-            # Loki runs as this uid with gid 0, so only owner permissions count.
-            owner: "{{ monitoring_loki_container_user }}"
-            group: "{{ monitoring_loki_container_user }}"
-            mode: "0640"
-          when: monitoring_loki_minecraft_alerts_enabled | bool
-
-        - name: Remove the Minecraft login alert rules when disabled
-          ansible.builtin.file:
-            path: "{{ monitoring_data_dir }}/loki/rules/fake/minecraft.yml"
-            state: absent
-          when: not (monitoring_loki_minecraft_alerts_enabled | bool)
-
-        - name: Install Loki configuration
-          ansible.builtin.template:
-            src: loki.yml.j2
-            dest: "{{ monitoring_config_dir }}/loki.yml"
-            owner: root
-            group: root
-            mode: "0644"
-          register: monitoring_loki_config
 
         - name: Install Alloy configuration
           ansible.builtin.template:
@@ -668,58 +422,11 @@
             mode: "0644"
           register: monitoring_alloy_config
 
-        - name: Pull pinned log aggregation images
+        - name: Pull pinned Alloy image
           community.docker.docker_image:
-            name: "{{ item.name }}@{{ item.digest }}"
+            name: "{{ monitoring_alloy_image_name }}@{{ monitoring_alloy_image_digest }}"
             source: pull
             state: present
-          loop:
-            - name: "{{ monitoring_loki_image_name }}"
-              digest: "{{ monitoring_loki_image_digest }}"
-            - name: "{{ monitoring_alloy_image_name }}"
-              digest: "{{ monitoring_alloy_image_digest }}"
-          loop_control:
-            label: "{{ item.name }}@{{ item.digest }}"
-
-        - name: Ensure Loki container is running
-          community.docker.docker_container:
-            name: "{{ monitoring_loki_container_name }}"
-            image: "{{ monitoring_loki_image }}"
-            state: started
-            recreate: "{{ monitoring_loki_config.changed }}"
-            restart_policy: "{{ monitoring_restart_policy }}"
-            network_mode: host
-            user: "{{ monitoring_loki_uid }}:0"
-            read_only: true
-            cap_drop:
-              - ALL
-            security_opts:
-              - no-new-privileges:true
-            memory: "{{ monitoring_loki_memory_limit }}"
-            cpus: "{{ monitoring_loki_cpu_limit }}"
-            pids_limit: "{{ monitoring_loki_pids_limit }}"
-            volumes:
-              - "{{ monitoring_config_dir }}/loki.yml:/etc/loki/loki.yml:ro"
-              - "{{ monitoring_data_dir }}/loki:/loki"
-            tmpfs:
-              - /tmp:rw,noexec,nosuid,nodev,size=32m
-            comparisons:
-              volumes: strict
-            command:
-              - -config.file=/etc/loki/loki.yml
-            log_driver: json-file
-            log_options: "{{ monitoring_docker_log_options }}"
-
-        - name: Verify Loki is ready
-          ansible.builtin.uri:
-            url: "http://{{ monitoring_loki_bind_address }}:{{ monitoring_loki_port }}/ready"
-            method: GET
-            status_code: 200
-          register: monitoring_loki_ready
-          retries: 60
-          delay: 2
-          until: monitoring_loki_ready.status == 200
-          when: not ansible_check_mode
 
         - name: Ensure Alloy container is running
           community.docker.docker_container:
@@ -768,11 +475,8 @@
           until: monitoring_alloy_ready.status == 200
           when: not ansible_check_mode
 
-    - name: Remove log aggregation containers when disabled
+    - name: Remove the Alloy container when disabled
       community.docker.docker_container:
-        name: "{{ item }}"
+        name: "{{ monitoring_alloy_container_name }}"
         state: absent
-      loop:
-        - "{{ monitoring_loki_container_name }}"
-        - "{{ monitoring_alloy_container_name }}"
-      when: not monitoring_loki_enabled | bool
+      when: not monitoring_alloy_enabled | bool
