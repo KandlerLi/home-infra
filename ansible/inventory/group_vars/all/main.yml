@@ -26,6 +26,10 @@ nfs_server_exports:
   - path: /mnt/red-hdd/vaultwarden-backup
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
+  # Target of k3s-apps' Vikunja backup CronJob (ADR 0039): see the vikunja_backup role.
+  - path: /mnt/red-hdd/vikunja-backup
+    client: 192.168.101.10
+    options: rw,sync,no_subtree_check,root_squash
   # Target of k3s-apps' Minecraft backup sidecar on k3s-node-3 (ADR 0036): see the minecraft_backup role.
   - path: /mnt/red-hdd/minecraft-backup
     client: 192.168.101.12
@@ -93,6 +97,9 @@ stalwart_backup_enabled: true
 
 # Destination side only; k3s-apps' CronJob does the backup. See the vaultwarden_backup role.
 vaultwarden_backup_enabled: true
+
+# Destination side only; k3s-apps' CronJob does the backup. See the vikunja_backup role.
+vikunja_backup_enabled: true
 
 # Destination side only; k3s-apps' Minecraft Pod does the backup. See the minecraft_backup role.
 minecraft_backup_enabled: true

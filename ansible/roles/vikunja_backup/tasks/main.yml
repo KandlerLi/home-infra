@@ -1,0 +1,26 @@
+---
+- name: Configure Vikunja backup destination
+  when: vikunja_backup_enabled | bool
+  block:
+    - name: Create Vikunja backup group
+      ansible.builtin.group:
+        name: "{{ vikunja_backup_user }}"
+        gid: "{{ vikunja_backup_gid }}"
+        system: true
+
+    - name: Create Vikunja backup service account
+      ansible.builtin.user:
+        name: "{{ vikunja_backup_user }}"
+        uid: "{{ vikunja_backup_uid }}"
+        group: "{{ vikunja_backup_user }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Create Vikunja backup destination directory
+      ansible.builtin.file:
+        path: "{{ vikunja_backup_dir }}"
+        state: directory
+        owner: "{{ vikunja_backup_user }}"
+        group: "{{ vikunja_backup_user }}"
+        mode: "0700"
