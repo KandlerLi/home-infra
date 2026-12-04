@@ -52,6 +52,7 @@ Their data (`monitoring_data_dir`'s `prometheus` and `loki`) stays for a
 rollback until ADR 0035's last step. Grafana's and Alertmanager's old
 local state is removed the same way.
 
-Needs `monitoring_ntfy_topic` and the SES SMTP credentials (still required by
-the validation) in the `home-infra/monitoring` AWS
-Secrets Manager group before first enabling.
+Needs `monitoring_ntfy_topic` in the `home-infra/monitoring` AWS Secrets
+Manager group before first enabling. The SES credentials in that group
+are k3s' business (Alertmanager, Stalwart, Authelia); this role doesn't
+read them.

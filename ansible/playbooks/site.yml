@@ -41,8 +41,6 @@
         - name: Expose the individual secret values under their existing variable names
           ansible.builtin.set_fact:
             monitoring_ntfy_topic: "{{ _aws_secrets_monitoring.monitoring_ntfy_topic }}"
-            monitoring_ses_smtp_username: "{{ _aws_secrets_monitoring.monitoring_ses_smtp_username }}"
-            monitoring_ses_smtp_password: "{{ _aws_secrets_monitoring.monitoring_ses_smtp_password }}"
             # default(''): the role's own asserts name a missing key.
             monitoring_github_runner_exporter_token: "{{ _aws_secrets_prometheus.monitoring_github_runner_exporter_token | default('') }}"
           when: monitoring_enabled | bool

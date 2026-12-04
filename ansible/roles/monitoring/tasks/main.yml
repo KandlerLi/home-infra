@@ -8,10 +8,6 @@
           - monitoring_bind_address == "127.0.0.1"
           - monitoring_ntfy_topic | trim | length >= 20
           - monitoring_ntfy_topic | trim != "CHANGE_ME"
-          - monitoring_ses_smtp_username | trim | length > 0
-          - monitoring_ses_smtp_username | trim != "CHANGE_ME"
-          - monitoring_ses_smtp_password | trim | length > 0
-          - monitoring_ses_smtp_password | trim != "CHANGE_ME"
           - monitoring_ntfy_relay_port | int > 1024
           # Additive: the relay keeps its loopback listener.
           - >-
@@ -26,9 +22,8 @@
           # The journal goes only to k3s' Loki (ADR 0035).
           - monitoring_alloy_loki_address == "192.168.101.10:3100"
         fail_msg: >-
-          Configure monitoring_ntfy_topic and the SES SMTP credentials
-          (from KandlerLi/ses-relay's outputs) through SOPS before the first
-          deploy, keep the *_k3s_bind_address listeners empty or pinned to
+          Set monitoring_ntfy_topic in Secrets Manager (home-infra/monitoring)
+          before the first deploy, keep the *_k3s_bind_address listeners empty or pinned to
           the k3s VM's isolated network address, and point
           monitoring_alloy_loki_address at k3s' Loki.
       no_log: true
