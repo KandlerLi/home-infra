@@ -10,7 +10,7 @@ SQLite snapshot of `vikunja.db` (Vikunja keeps running) and gzips it
 here; 14 days are kept. Attachments are disabled, so the database is all
 there is.
 
-The account's uid/gid (984/979) are set explicitly, because the CronJob
+The account's uid/gid (974/974) are set explicitly, because the CronJob
 runs as exactly these: NFS `root_squash` maps every other writer to
 `nobody`, which can't write into this `0700` directory.
 
