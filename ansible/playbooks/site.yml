@@ -44,7 +44,6 @@
             monitoring_ses_smtp_username: "{{ _aws_secrets_monitoring.monitoring_ses_smtp_username }}"
             monitoring_ses_smtp_password: "{{ _aws_secrets_monitoring.monitoring_ses_smtp_password }}"
             # default(''): the role's own asserts name a missing key.
-            monitoring_k3s_kubelet_token: "{{ _aws_secrets_prometheus.monitoring_k3s_kubelet_token | default('') }}"
             monitoring_github_runner_exporter_token: "{{ _aws_secrets_prometheus.monitoring_github_runner_exporter_token | default('') }}"
           when: monitoring_enabled | bool
 

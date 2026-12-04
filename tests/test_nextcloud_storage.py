@@ -83,7 +83,6 @@ class NextcloudStorageRoleTests(unittest.TestCase):
 
         markers = {m["name"]: m["path"] for m in monitoring["monitoring_backup_markers"]}
         self.assertEqual(markers["nextcloud-restic"], role["nextcloud_storage_restic_marker"])
-        self.assertIn("nextcloud-backup", monitoring["monitoring_backup_k3s_cronjobs"])
 
 
 if __name__ == "__main__":

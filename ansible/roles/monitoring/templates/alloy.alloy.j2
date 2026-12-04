@@ -28,17 +28,11 @@ loki.source.journal "host" {
   max_age       = "{{ monitoring_alloy_journal_max_age }}"
   relabel_rules = loki.relabel.journal.rules
   labels        = {job = "host-journal", host = "{{ inventory_hostname }}"}
-  forward_to    = [loki.write.local.receiver]
+  forward_to    = [loki.write.k3s.receiver]
 }
 
-loki.write "local" {
+loki.write "k3s" {
   endpoint {
-    url = "http://{{ monitoring_loki_bind_address }}:{{ monitoring_loki_port }}/loki/api/v1/push"
+    url = "http://{{ monitoring_alloy_loki_address }}/loki/api/v1/push"
   }
-{% if monitoring_alloy_k3s_loki_address | length > 0 %}
-
-  endpoint {
-    url = "http://{{ monitoring_alloy_k3s_loki_address }}/loki/api/v1/push"
-  }
-{% endif %}
 }
