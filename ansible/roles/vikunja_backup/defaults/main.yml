@@ -1,0 +1,10 @@
+# Opt-in. Destination side only: k3s-apps' CronJob writes SQLite snapshots here. See the README.
+vikunja_backup_enabled: false
+
+# Same disk as the other k3s backups, its own subdirectory.
+vikunja_backup_dir: /mnt/red-hdd/vikunja-backup
+
+vikunja_backup_user: vikunja-backup
+# Fixed, since k3s-apps' CronJob runs as exactly these: root_squash writes need the directory owner's ids.
+vikunja_backup_uid: 984
+vikunja_backup_gid: 979
