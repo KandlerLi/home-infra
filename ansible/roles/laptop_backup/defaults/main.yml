@@ -1,0 +1,10 @@
+# Opt-in. Destination side only: the laptop's restic writes here over SFTP. See the README.
+laptop_backup_enabled: false
+
+# Root-owned chroot; the repository is its writable subdirectory repo/.
+laptop_backup_dir: /mnt/red-hdd/laptop-restic
+
+laptop_backup_user: laptop-backup
+
+# The laptop's restic key (dotfiles, ~/.ssh/laptop-backup.pub).
+laptop_backup_authorized_key: ""

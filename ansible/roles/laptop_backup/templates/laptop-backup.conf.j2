@@ -1,0 +1,10 @@
+# Managed by home-infra's laptop_backup role.
+Match User {{ laptop_backup_user }}
+    ChrootDirectory {{ laptop_backup_dir }}
+    ForceCommand internal-sftp -d /repo
+    AuthorizedKeysFile /etc/ssh/authorized_keys/%u
+    AuthenticationMethods publickey
+    AllowTcpForwarding no
+    AllowAgentForwarding no
+    PermitTTY no
+    X11Forwarding no

@@ -1,0 +1,66 @@
+---
+- name: Configure the laptop backup destination
+  when: laptop_backup_enabled | bool
+  block:
+    - name: Require the laptop's public key
+      ansible.builtin.assert:
+        that:
+          - laptop_backup_authorized_key | length > 0
+        fail_msg: Set laptop_backup_authorized_key to the laptop's ~/.ssh/laptop-backup.pub.
+
+    - name: Create the laptop backup group
+      ansible.builtin.group:
+        name: "{{ laptop_backup_user }}"
+        system: true
+
+    - name: Create the laptop backup service account
+      ansible.builtin.user:
+        name: "{{ laptop_backup_user }}"
+        group: "{{ laptop_backup_user }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    # sshd refuses a chroot that isn't root-owned and closed to group and others.
+    - name: Create the chroot directory
+      ansible.builtin.file:
+        path: "{{ laptop_backup_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create the repository directory
+      ansible.builtin.file:
+        path: "{{ laptop_backup_dir }}/repo"
+        state: directory
+        owner: "{{ laptop_backup_user }}"
+        group: "{{ laptop_backup_user }}"
+        mode: "0700"
+
+    - name: Create the root-owned authorized keys directory
+      ansible.builtin.file:
+        path: /etc/ssh/authorized_keys
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Root-owned, so the account can't add keys of its own.
+    - name: Install the laptop's key
+      ansible.builtin.copy:
+        content: "restrict {{ laptop_backup_authorized_key }}\n"
+        dest: "/etc/ssh/authorized_keys/{{ laptop_backup_user }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Confine the account to SFTP inside its chroot
+      ansible.builtin.template:
+        src: laptop-backup.conf.j2
+        dest: /etc/ssh/sshd_config.d/laptop-backup.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: sshd -t -f %s
+      notify: Reload sshd

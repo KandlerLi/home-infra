@@ -87,6 +87,10 @@ vikunja_backup_enabled: true
 # Destination side only; k3s-apps' Minecraft Pod does the backup. See the minecraft_backup role.
 minecraft_backup_enabled: true
 
+# Destination side only; the laptop's restic writes over SFTP. See the laptop_backup role.
+laptop_backup_enabled: true
+laptop_backup_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP3VR+78SyWww2Ko3CnEz4pW+8Q9vo2jnhNfi5l/bWsK laptop-backup
+
 # Host side of Paperless-ngx (ADR 0023): see the paperless_storage role.
 paperless_storage_enabled: true
 

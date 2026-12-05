@@ -60,6 +60,7 @@
     - vaultwarden_backup
     - vikunja_backup
     - minecraft_backup
+    - laptop_backup
     - paperless_storage
     - nextcloud_storage
     - nfs_server
