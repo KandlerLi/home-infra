@@ -150,6 +150,25 @@ else
   fi
 fi
 
+# tickbook: newest gzipped SQLite snapshot passes the integrity check and holds at least one user.
+backup="$(ls -1t "${red_hdd}"/tickbook-backup/tickbook-db-*.sqlite3.gz 2>/dev/null | head -1)"
+if [ -z "${backup}" ]; then
+  fail tickbook "no backup in ${red_hdd}/tickbook-backup"
+else
+  dest="${scratch}/tickbook"
+  mkdir -p "${dest}"
+  gunzip -c "${backup}" > "${dest}/db.sqlite3"
+  detail="$(basename "${backup}"), $(age_hours "${backup}") h old"
+  users="$(python3 -c 'import sqlite3, sys; print(sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True).execute("SELECT count(*) FROM users").fetchone()[0])' "${dest}/db.sqlite3" 2>/dev/null || echo 0)"
+  if ! sqlite_out="$(sqlite_ok "${dest}/db.sqlite3")"; then
+    fail tickbook "${detail}, not ok: ${sqlite_out}"
+  elif [ "${users}" -gt 0 ]; then
+    pass tickbook "${detail}, ${sqlite_out}, ${users} user(s)"
+  else
+    fail tickbook "${detail}, ${sqlite_out}, but no users"
+  fi
+fi
+
 pg_dump_ok() {
   docker run --rm --network none -v "$(dirname "$1"):/in:ro" --entrypoint pg_restore "${postgres_image}" \
     -l "/in/$(basename "$1")" 2>/dev/null | grep -c 'TABLE DATA'

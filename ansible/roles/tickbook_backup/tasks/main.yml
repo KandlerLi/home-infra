@@ -1,0 +1,26 @@
+---
+- name: Configure tickbook backup destination
+  when: tickbook_backup_enabled | bool
+  block:
+    - name: Create tickbook backup group
+      ansible.builtin.group:
+        name: "{{ tickbook_backup_user }}"
+        gid: "{{ tickbook_backup_gid }}"
+        system: true
+
+    - name: Create tickbook backup service account
+      ansible.builtin.user:
+        name: "{{ tickbook_backup_user }}"
+        uid: "{{ tickbook_backup_uid }}"
+        group: "{{ tickbook_backup_user }}"
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Create tickbook backup destination directory
+      ansible.builtin.file:
+        path: "{{ tickbook_backup_dir }}"
+        state: directory
+        owner: "{{ tickbook_backup_user }}"
+        group: "{{ tickbook_backup_user }}"
+        mode: "0700"
