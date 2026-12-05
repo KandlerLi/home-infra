@@ -59,6 +59,7 @@
     - stalwart_backup
     - vaultwarden_backup
     - vikunja_backup
+    - tickbook_backup
     - minecraft_backup
     - laptop_backup
     - paperless_storage

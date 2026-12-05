@@ -1,0 +1,11 @@
+# Opt-in. Destination side only: k3s-apps' CronJob writes SQLite snapshots here. See the README.
+tickbook_backup_enabled: false
+
+# Same disk as the other k3s backups, its own subdirectory.
+tickbook_backup_dir: /mnt/red-hdd/tickbook-backup
+
+tickbook_backup_user: tickbook-backup
+# Fixed, since k3s-apps' CronJob runs as exactly these: root_squash writes need the directory owner's ids.
+# Checked free on the homeserver (getent), not only in this repo. tickbook's own Pod runs as these too, so the CronJob can open its WAL database.
+tickbook_backup_uid: 973
+tickbook_backup_gid: 973
