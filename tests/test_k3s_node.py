@@ -805,7 +805,7 @@ class K3sNodeTests(unittest.TestCase):
         defaults = yaml.safe_load((ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8"))
 
         self.assertEqual(defaults["k3s_node_host_path_dirs"], [])
-        self.assertEqual(dirs["/var/lib/k3s-sankey-export"]["owner"], 10010)
+        self.assertNotIn("/var/lib/k3s-sankey-export", dirs)
         for name in ("blocky-postgres", "paperless-postgres", "nextcloud-postgres"):
             d = dirs[f"/var/lib/k3s-apps-data/{name}"]
             self.assertEqual((d["owner"], d["group"], d["mode"]), (70, 70, "0700"))
@@ -815,6 +815,8 @@ class K3sNodeTests(unittest.TestCase):
         self.assertNotIn("/var/lib/k3s-apps-data/minecraft", dirs)
         cleanup = [t for t in node1["post_tasks"] if t["name"] == "Remove the retired Minecraft world copy"]
         self.assertEqual(cleanup[0]["ansible.builtin.file"], {"path": "/var/lib/k3s-apps-data/minecraft", "state": "absent"})
+        retired = [t for t in node1["post_tasks"] if t["name"] == "Remove the retired sankey-export state"]
+        self.assertEqual(retired[0]["ansible.builtin.file"], {"path": "/var/lib/k3s-sankey-export", "state": "absent"})
 
     def test_minecraft_node3_is_tainted_and_owns_the_world_dir(self) -> None:
         # ADR 0036: only Minecraft runs there, off node-1's kernel.
