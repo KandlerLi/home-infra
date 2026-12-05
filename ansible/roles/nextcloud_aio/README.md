@@ -18,7 +18,7 @@ repo builds around.
   built-in proxy directly.
 - `nextcloud_aio_apache_ip_binding` is set to `192.168.101.1`, the
   homeserver's address on the k3s VMs' isolated network, so the
-  k3s-native Traefik and `sankey_export` reach AIO's Apache. AIO's
+  k3s-native Traefik reaches AIO's Apache. AIO's
   mastercontainer accepts only one binding, so this replaced loopback
   rather than adding to it.
 - `nextcloud_aio_oidc_enabled` (off by default) registers Authelia as a "Sign in
@@ -32,15 +32,9 @@ repo builds around.
   login page redirects straight to Authelia instead of showing its own
   username/password form. This is a browser `/login` redirect only,
   not a protocol-level block -- it
-  doesn't touch Basic Auth/app-password API or WebDAV access, so
-  the `sankey_export` CronJob (it authenticates directly against the
-  API, never through this page) is unaffected. Nextcloud's own documented admin escape
+  doesn't touch Basic Auth/app-password API or WebDAV access. Nextcloud's own documented admin escape
   hatch still works if ever needed: appending `?direct=1` to the login
   URL shows the real form again.
-
-The `sankey_export` CronJob depends on a dedicated Nextcloud account
-bootstrapped against this instance; it runs in k3s, see
-[`k3s-apps`](https://github.com/KandlerLi/k3s-apps)' `argocd/sankey-export/`.
 
 - A systemd oneshot (`nextcloud-aio-apache-network-fix.service`, runs at
   boot and on every apply) automatically reconnects
