@@ -5,7 +5,7 @@ The destination side of the laptop's backup: a service account
 `/mnt/red-hdd/laptop-restic`, holding the restic repository `repo/`.
 
 The backup itself runs on the laptop: the dotfiles repo's `backup` role
-installs restic and a daily systemd user timer that backs up what neither
+installs restic and an hourly systemd user timer that backs up what neither
 Nextcloud nor GitHub holds (password store, GPG, SSH, cloud CLI config).
 The repository password is on paper, not on this host.
 
