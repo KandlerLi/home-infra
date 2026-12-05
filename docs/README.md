@@ -8,8 +8,6 @@ services.
 - Base operating system packages
 - `/mnt/black-hdd` storage mount
 - Docker and Nextcloud AIO
-- Opt-in Finanzfluss Sankey budget exporter (planned for a future
-  restructure away from Finanzfluss)
 - Opt-in static landing page linking the other home services
 - Opt-in shared Traefik ingress fronting the services above
 - Opt-in Prometheus monitoring stack (host health, container health,
