@@ -1,0 +1,22 @@
+---
+- name: Point apt at the pinned Debian snapshot, with live security updates
+  ansible.builtin.template:
+    src: debian.sources.j2
+    dest: /etc/apt/sources.list.d/debian.sources
+    owner: root
+    group: root
+    mode: "0644"
+
+# The installer's sources.list points at the live archive and would bypass the snapshot.
+- name: Remove the live-archive sources.list
+  ansible.builtin.file:
+    path: /etc/apt/sources.list
+    state: absent
+
+- name: Upgrade every package to the snapshot's versions
+  ansible.builtin.apt:
+    upgrade: full
+    update_cache: true
+  # As in the unattended_upgrades role: list pending restarts, never restart nfs-server or libvirtd mid-run.
+  environment:
+    NEEDRESTART_MODE: l

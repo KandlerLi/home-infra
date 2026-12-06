@@ -52,6 +52,7 @@
 
   roles:
     - base
+    - debian_snapshot
     - unattended_upgrades
     - storage
     # Before nfs_server: exportfs -ra fails while an export's directory doesn't exist yet.

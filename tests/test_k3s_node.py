@@ -825,7 +825,7 @@ class K3sNodeTests(unittest.TestCase):
         install = next(p for p in plays if p["name"] == "Install k3s on the Minecraft node")
         vm = provision["roles"][0]
         guest = install["roles"][0]
-        updates = next(p for p in plays if p["name"] == "Security updates on the k3s nodes")
+        updates = next(p for p in plays if p["name"] == "Debian packages on the k3s nodes")
 
         self.assertEqual((vm["k3s_node_vm_name"], vm["k3s_node_vm_ip"]), ("k3s-node-3", "192.168.101.12"))
         self.assertEqual(vm["k3s_node_inventory_group"], "k3s_minecraft_nodes")

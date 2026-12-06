@@ -1,0 +1,14 @@
+# Managed by Ansible (home-infra, debian_snapshot role).
+Types: deb
+URIs: https://snapshot.debian.org/archive/debian/{{ debian_snapshot_timestamp }}/
+Suites: {{ debian_snapshot_suite }} {{ debian_snapshot_suite }}-updates
+Components: {{ debian_snapshot_components | join(' ') }}
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+{# trixie-updates' Release file expires after 7 days, so an older snapshot would be refused. #}
+Check-Valid-Until: no
+
+Types: deb
+URIs: https://deb.debian.org/debian-security/
+Suites: {{ debian_snapshot_suite }}-security
+Components: {{ debian_snapshot_components | join(' ') }}
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
