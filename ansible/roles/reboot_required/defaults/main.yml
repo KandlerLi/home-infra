@@ -1,0 +1,4 @@
+---
+# The homeserver passes the monitoring role's directory instead: see site.yml.
+reboot_required_textfile_dir: /var/lib/node-exporter-textfile
+reboot_required_script: /usr/local/sbin/reboot-required-textfile
