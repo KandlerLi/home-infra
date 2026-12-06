@@ -33,11 +33,11 @@ class UnattendedUpgradesRoleTests(unittest.TestCase):
 
         self.assertIn('Unattended-Upgrade::Automatic-Reboot "false";', template)
 
-    def test_needrestart_only_lists_during_unattended_runs(self) -> None:
+    def test_needrestart_is_removed(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
 
-        self.assertIn("apt-daily-upgrade.service.d/needrestart-list-only.conf", tasks)
-        self.assertIn("Environment=NEEDRESTART_MODE=l", tasks)
+        self.assertIn("name: needrestart\n    state: absent\n    purge: true", tasks)
+        self.assertNotIn("NEEDRESTART_MODE", tasks)
 
     def test_applied_to_host_and_k3s_nodes(self) -> None:
         playbooks = PROJECT_ROOT / "ansible/playbooks"
