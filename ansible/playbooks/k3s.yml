@@ -175,6 +175,7 @@
   roles:
     - role: debian_snapshot
     - role: unattended_upgrades
+    - role: reboot_required
 
 # Runs on the homeserver, which owns the forwarded ports: see the k3s_ingress_forward README.
 - name: Forward ingress traffic to k3s's own Traefik

@@ -69,4 +69,7 @@
     - docker
     - nextcloud_aio
     - monitoring
+    # Writes into the monitoring role's textfile directory, next to backups.prom.
+    - role: reboot_required
+      reboot_required_textfile_dir: "{{ monitoring_backup_textfile_dir }}"
     - blocky_ipv6_relay

@@ -1,0 +1,39 @@
+---
+- name: Create the node_exporter textfile directory
+  ansible.builtin.file:
+    path: "{{ reboot_required_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the reboot-required exporter script
+  ansible.builtin.template:
+    src: reboot-required-textfile.sh.j2
+    dest: "{{ reboot_required_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the reboot-required systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - reboot-required-textfile.service
+    - reboot-required-textfile.timer
+  register: reboot_required_units
+
+- name: Reload systemd for the reboot-required units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: reboot_required_units.changed
+
+- name: Ensure the reboot-required timer is enabled and running
+  ansible.builtin.systemd_service:
+    name: reboot-required-textfile.timer
+    enabled: true
+    state: started
