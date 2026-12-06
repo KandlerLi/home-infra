@@ -42,11 +42,19 @@
     signed_by: /etc/apt/keyrings/docker.asc
     state: present
 
-- name: Install Docker packages
+- name: Install the pinned Docker package versions
   ansible.builtin.apt:
-    name: "{{ docker_packages }}"
+    name: "{{ docker_packages.items() | map('join', '=') | list }}"
     state: present
     update_cache: true
+    allow_change_held_packages: true
+
+# Keeps a manual apt upgrade from moving Docker past the pinned versions.
+- name: Hold the Docker packages
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: "{{ docker_packages.keys() | list }}"
 
 # Empty by default; set docker_daemon_config when a real override is needed again.
 - name: Install Docker daemon configuration
