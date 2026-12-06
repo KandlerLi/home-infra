@@ -8,12 +8,11 @@ on the homeserver (`site.yml`) and both k3s VMs (`k3s.yml`). Tracker #42.
   bumped by Renovate; speedtest stays manual.
   `52unattended-upgrades-local` `#clear`s the origin list from Debian's
   own `50unattended-upgrades`, which also takes point releases.
-- **No automatic reboots**, and on the homeserver no automatic service
-  restarts either: a systemd drop-in sets `NEEDRESTART_MODE=l` for
-  `apt-daily-upgrade.service`, so needrestart only lists what needs a
-  restart (manual `apt` runs keep its interactive default). An
-  automatic restart of `nfs-server` or `libvirtd` would interrupt k3s.
-  Restarts and reboots stay deliberate; see #34 for a clean reboot.
+- **No automatic reboots**, and no automatic service restarts beyond
+  what a package's own maintainer scripts do: the role removes
+  needrestart (HI-108). An automatic restart of `nfs-server` or
+  `libvirtd` would interrupt k3s. Reboots stay deliberate: the
+  `RebootPending` alert (`reboot_required` role) says when one is due.
 - Runs via Debian's `apt-daily.timer`/`apt-daily-upgrade.timer` (around
   06:00 with a random delay). Log: `/var/log/unattended-upgrades/`.
 

@@ -43,13 +43,12 @@ class DebianSnapshotRoleTests(unittest.TestCase):
         self.assertIn("path: /etc/apt/sources.list\n", removal)
         self.assertIn("state: absent", removal)
 
-    def test_upgrade_never_restarts_services_through_needrestart(self) -> None:
+    def test_full_upgrade_with_fresh_lists(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
 
         upgrade = tasks.split("Upgrade every package to the snapshot's versions", 1)[1]
         self.assertIn("upgrade: full", upgrade)
         self.assertIn("update_cache: true", upgrade)
-        self.assertIn("NEEDRESTART_MODE: l", upgrade)
 
     def test_applied_to_host_and_k3s_nodes_before_unattended_upgrades(self) -> None:
         playbooks = PROJECT_ROOT / "ansible/playbooks"

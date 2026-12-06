@@ -21,25 +21,17 @@
     group: root
     mode: "0644"
 
-- name: Ensure apt-daily-upgrade drop-in directory exists
-  ansible.builtin.file:
-    path: /etc/systemd/system/apt-daily-upgrade.service.d
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
+# HI-108: needrestart isn't used; this removes its leftovers from earlier rollouts.
+- name: Remove needrestart and its configuration
+  ansible.builtin.apt:
+    name: needrestart
+    state: absent
+    purge: true
 
-# needrestart honours NEEDRESTART_MODE; manual apt runs keep its interactive default.
-- name: Make needrestart only list pending service restarts during unattended upgrades
-  ansible.builtin.copy:
-    dest: /etc/systemd/system/apt-daily-upgrade.service.d/needrestart-list-only.conf
-    content: |
-      # Managed by Ansible (home-infra, unattended_upgrades role).
-      [Service]
-      Environment=NEEDRESTART_MODE=l
-    owner: root
-    group: root
-    mode: "0644"
+- name: Remove the needrestart drop-in for apt-daily-upgrade
+  ansible.builtin.file:
+    path: /etc/systemd/system/apt-daily-upgrade.service.d/needrestart-list-only.conf
+    state: absent
   register: unattended_upgrades_dropin
 
 - name: Enable the apt timers

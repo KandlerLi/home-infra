@@ -17,6 +17,3 @@
   ansible.builtin.apt:
     upgrade: full
     update_cache: true
-  # As in the unattended_upgrades role: list pending restarts, never restart nfs-server or libvirtd mid-run.
-  environment:
-    NEEDRESTART_MODE: l

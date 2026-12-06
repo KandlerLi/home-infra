@@ -14,8 +14,7 @@ and Git says which one that is. HI-106.
   archive). Third-party sources (Docker, speedtest) are not touched.
 - Every run does `apt full-upgrade` to the snapshot's versions, so a
   rollout after a timestamp bump installs the new point release.
-  needrestart only lists pending service restarts (`NEEDRESTART_MODE=l`),
-  and nothing reboots: kernel and libc updates take effect at the next
+  Nothing reboots: kernel and libc updates take effect at the next
   deliberate reboot. Package maintainer scripts still restart their own
   services (e.g. `sshd`, `libvirtd`), as a manual `apt upgrade` would.
 - Held packages (the Docker packages, `docker` role) stay where they are.
