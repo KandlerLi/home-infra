@@ -1,6 +1,6 @@
 ---
 # Renovate bumps it from snapshot.debian.org's timestamp list: see the README.
-debian_snapshot_timestamp: 20261120T000000Z
+debian_snapshot_timestamp: 20261203T204948Z
 debian_snapshot_suite: trixie
 debian_snapshot_components:
   - main
