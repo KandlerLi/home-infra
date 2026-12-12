@@ -21,19 +21,6 @@ monitoring_node_exporter_pids_limit: 64
 # Additional listener for k3s' Prometheus (ADR 0035); only 192.168.101.1 passes validation.
 monitoring_node_exporter_k3s_bind_address: ""
 
-# cAdvisor runs as root in its container: it reads /var/lib/docker and the cgroup tree.
-monitoring_cadvisor_container_name: cadvisor
-monitoring_cadvisor_image_name: ghcr.io/google/cadvisor
-monitoring_cadvisor_image_tag: v0.61.1
-monitoring_cadvisor_image_digest: >-
-  sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
-monitoring_cadvisor_image: >-
-  {{ monitoring_cadvisor_image_name }}:{{ monitoring_cadvisor_image_tag }}@{{ monitoring_cadvisor_image_digest }}
-monitoring_cadvisor_port: 8081
-monitoring_cadvisor_memory_limit: 256M
-monitoring_cadvisor_cpu_limit: 0.5
-monitoring_cadvisor_pids_limit: 128
-
 # Alloy ships this host's journal to k3s' Loki (ADR 0035); k3s-apps' Alloy ships the Pod logs.
 monitoring_alloy_enabled: false
 monitoring_alloy_container_name: alloy

@@ -7,9 +7,7 @@ Grafana and Alertmanager all run in k3s (`monitoring` namespace,
 physical host:
 
 - **node_exporter** (host metrics, plus the backup-freshness textfile
-  below) and **cAdvisor** (Docker container metrics; goes with Docker,
-  ADR 0035 step 5). Both run `network_mode: host` on loopback.
-  node_exporter also listens on `192.168.101.1`
+  below), `network_mode: host` on loopback. It also listens on `192.168.101.1`
   (`monitoring_node_exporter_k3s_bind_address`) for k3s' Prometheus.
 - **ntfy relay** (`files/ntfy_relay.py`, systemd): Alertmanager can't
   template ntfy's payload, so it posts webhooks here and the relay
