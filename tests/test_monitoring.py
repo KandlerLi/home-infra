@@ -59,24 +59,11 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertEqual(tasks.count("        network_mode: host"), 3)
         self.assertNotIn("published_ports:", tasks)
 
-    def test_cadvisor_port_does_not_collide_with_nextcloud_aio_admin_ui(
-        self,
-    ) -> None:
-        # cAdvisor on 8080 took Nextcloud AIO's admin interface port.
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        self.assertNotIn("monitoring_cadvisor_port: 8080", defaults)
-
     def test_cadvisor_docker_socket_access_is_read_only(self) -> None:
-        # Read-only, like nextcloud_aio's own docker.sock mount.
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        nextcloud_aio_tasks = (
-            PROJECT_ROOT / "ansible/roles/nextcloud_aio/tasks/main.yml"
-        ).read_text(encoding="utf-8")
 
         self.assertIn("/var/run/docker.sock:/var/run/docker.sock:ro", tasks)
         self.assertNotIn("/var/run/docker.sock:/var/run/docker.sock:rw", tasks)
-        self.assertIn("/var/run/docker.sock:/var/run/docker.sock:ro", nextcloud_aio_tasks)
 
     def test_node_exporter_mounts_host_filesystems_read_only(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")

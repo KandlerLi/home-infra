@@ -15,7 +15,8 @@ class NextcloudStorageRoleTests(unittest.TestCase):
 
         self.assertIn("nextcloud_storage_enabled: false", defaults)
 
-    def test_removes_only_the_test_dir(self) -> None:
+    def test_removes_nothing(self) -> None:
+        # The live data directory sits next to what a cleanup task would target.
         tasks = yaml.safe_load(
             (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         )
@@ -26,7 +27,7 @@ class NextcloudStorageRoleTests(unittest.TestCase):
             if t.get("ansible.builtin.file", {}).get("state") == "absent"
         ]
 
-        self.assertEqual(removed, ["/mnt/black-hdd/nextcloud-k3s-test"])
+        self.assertEqual(removed, [])
 
     def test_runs_before_nfs_server(self) -> None:
         # exportfs -ra fails on an export whose directory doesn't exist.

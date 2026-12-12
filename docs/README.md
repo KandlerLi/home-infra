@@ -7,7 +7,7 @@ services.
 
 - Base operating system packages
 - `/mnt/black-hdd` storage mount
-- Docker and Nextcloud AIO
+- Docker
 - Opt-in static landing page linking the other home services
 - Opt-in shared Traefik ingress fronting the services above
 - Opt-in Prometheus monitoring stack (host health, container health,
@@ -204,9 +204,8 @@ and the output is PASS/FAIL lines, never contents. Restore procedures:
 ## Hardware maintenance shutdown
 
 The guarded shutdown helper shuts down the running libvirt VMs (`k3s-node-2`
-before `k3s-node-1`, up to 5 minutes each), stops the Nextcloud AIO application
-containers, verifies that they are down, flushes filesystem buffers, and powers
-off the host. It refuses to continue if `/mnt/black-hdd` is not mounted, and
+before `k3s-node-1`, up to 5 minutes each), flushes filesystem buffers, and
+powers off the host. It refuses to continue if `/mnt/black-hdd` is not mounted, and
 stops without powering off if a VM doesn't shut down in time. It does not
 create a backup; verify a suitable backup separately.
 
@@ -234,10 +233,8 @@ Wake-on-LAN stays enabled on purpose, and on 2026-10-31 the host powered
 itself back on 40–50 s after each poweroff (most likely the FRITZ!Box waking
 it for traffic to its port forwardings; tracker #49). Hardware must never be
 changed while it can come back up. After the
-hardware work, the VMs start by themselves (autostart), but the AIO
-application containers may remain stopped. Start them
-through the AIO interface at `https://192.168.178.100:8080`, then verify the
-detected memory, failed units, containers, and public Nextcloud status.
+hardware work, the VMs start by themselves (autostart). Verify the detected
+memory, failed units, containers, and public Nextcloud status.
 
 If the qcow2 disk and libvirt domain get out of sync, the runner role stops
 with a recovery message. Inspect and archive or restore the orphaned resource
