@@ -14,8 +14,8 @@ Directories, NFS-exported to `k3s-node-1`
 
 The files are backed up on this host, not through NFS: the
 `nextcloud-restic` service (timer at 03:45 UTC, after the 03:30 UTC
-database dump) runs `restic backup`, `forget --prune` (AIO's Borg
-retention) and `check` as `www-data` into
+database dump) runs `restic backup`, `forget --prune` (7 daily,
+4 weekly, 6 monthly) and `check` as `www-data` into
 `/mnt/red-hdd/nextcloud-restic`. It backs up the data directory and the
 dump directory; previews are excluded. Only after all three succeed does
 it touch `/var/lib/nextcloud-restic/last-success`, which the monitoring

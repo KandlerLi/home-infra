@@ -20,7 +20,7 @@ nextcloud_storage_restic_excludes:
   - "{{ nextcloud_storage_data_dir }}/appdata_*/preview"
 # UTC, so DST never moves it before the 03:30 UTC database dump.
 nextcloud_storage_restic_on_calendar: "*-*-* 03:45:00 UTC"
-# Same retention as AIO's Borg.
+# Carried over from AIO's Borg retention.
 nextcloud_storage_restic_keep: --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 # Only touched after backup, forget and check all succeeded; the monitoring role watches its mtime.
 nextcloud_storage_restic_marker: /var/lib/nextcloud-restic/last-success

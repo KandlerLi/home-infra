@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 # Runs as root on the homeserver, fed by scripts/verify-backups.sh: see home-infra-docs' runbooks/verify-backups.md.
-# stdin: line 1 the Borg passphrase, line 2 the Authelia storage encryption key (empty skips that check).
+# stdin: the Authelia storage encryption key (empty skips that check).
 
 set -uo pipefail
 
 red_hdd=/mnt/red-hdd
-borg_image=ghcr.io/nextcloud-releases/aio-borgbackup:latest
 authelia_image=ghcr.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
 # Same image as k3s-apps' nextcloud-backup CronJob.
 postgres_image=postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
 nextcloud_data_dir=/mnt/black-hdd/nextcloud
 
-IFS= read -r BORG_PASSPHRASE || BORG_PASSPHRASE=""
 IFS= read -r AUTHELIA_STORAGE_ENCRYPTION_KEY || AUTHELIA_STORAGE_ENCRYPTION_KEY=""
-export BORG_PASSPHRASE AUTHELIA_STORAGE_ENCRYPTION_KEY
+export AUTHELIA_STORAGE_ENCRYPTION_KEY
 
 scratch="$(mktemp -d "${red_hdd}/restore-drill.XXXXXX")"
 chmod 0700 "${scratch}"
@@ -210,32 +208,6 @@ else
     pass nextcloud-restic "snapshot ${snap_id}, ${snap_age} h old, covers ${nextcloud_data_dir}; ${inner##*/} restored, ${tables} tables"
   else
     fail nextcloud-restic "snapshot ${snap_id}: restored ${inner##*/} is not readable by pg_restore"
-  fi
-fi
-
-# Nextcloud AIO Borg: the passphrase opens the repo, and one small file comes back out of the newest archive.
-if [ ! -d "${red_hdd}/borg" ]; then
-  skip borg "no repository (AIO removed)"
-elif [ -z "${BORG_PASSPHRASE}" ]; then
-  skip borg "no passphrase given"
-else
-  mkdir -p "${scratch}/borg"
-  borg() {
-    docker run --rm --network none -e BORG_PASSPHRASE -e BORG_BASE_DIR=/tmp/borg \
-      -e BORG_RELOCATED_REPO_ACCESS_IS_OK=yes \
-      -v "${red_hdd}/borg:/repo:ro" -v "${scratch}/borg:/out" -w /out \
-      --entrypoint borg "${borg_image}" --bypass-lock "$@"
-  }
-  if ! archive="$(borg list --short --last 1 /repo 2>"${scratch}/borg.err")"; then
-    fail borg "can't open the repository: $(tail -1 "${scratch}/borg.err")"
-  else
-    path="$(borg list --format '{path}{NL}' "/repo::${archive}" 2>/dev/null | grep -m1 '/version\.php$')"
-    if [ -n "${path}" ] && borg extract "/repo::${archive}" "${path}" >/dev/null 2>&1 \
-      && grep -q OC_Version "${scratch}/borg/${path}"; then
-      pass borg "passphrase opens the repo; newest archive ${archive}; extracted ${path##*/} intact"
-    else
-      fail borg "opened the repo (newest archive ${archive}) but couldn't extract version.php"
-    fi
   fi
 fi
 
