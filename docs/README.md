@@ -28,7 +28,7 @@ with its enable flag, key variables, and how it's invoked.
 
 ## Current physical host
 
-A Fujitsu ESPRIMO P900 with an Intel Core i5-2400. Memory, disks and
+A Fujitsu ESPRIMO P900. CPU, memory, disks and
 what was last checked live: [`home-infra-docs`](https://github.com/KandlerLi/home-infra-docs)' `current-state.md`.
 
 ## Prerequisites
