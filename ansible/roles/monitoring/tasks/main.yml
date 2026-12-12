@@ -284,8 +284,6 @@
       loop:
         - name: "{{ monitoring_node_exporter_image_name }}"
           digest: "{{ monitoring_node_exporter_image_digest }}"
-        - name: "{{ monitoring_cadvisor_image_name }}"
-          digest: "{{ monitoring_cadvisor_image_digest }}"
       loop_control:
         label: "{{ item.name }}@{{ item.digest }}"
 
@@ -325,47 +323,6 @@
               if monitoring_node_exporter_k3s_bind_address | length > 0 else []
             )
           }}
-        log_driver: json-file
-        log_options: "{{ monitoring_docker_log_options }}"
-
-    # Root in its container to read /var/lib/docker and cgroups; --docker_only=true limits scope.
-    - name: Ensure cAdvisor container is running
-      community.docker.docker_container:
-        name: "{{ monitoring_cadvisor_container_name }}"
-        image: "{{ monitoring_cadvisor_image }}"
-        state: started
-        restart_policy: "{{ monitoring_restart_policy }}"
-        network_mode: host
-        privileged: false
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        memory: "{{ monitoring_cadvisor_memory_limit }}"
-        cpus: "{{ monitoring_cadvisor_cpu_limit }}"
-        pids_limit: "{{ monitoring_cadvisor_pids_limit }}"
-        volumes:
-          - /:/rootfs:ro
-          - /var/run:/var/run:ro
-          - /sys:/sys:ro
-          - /var/lib/docker:/var/lib/docker:ro
-          - /var/run/docker.sock:/var/run/docker.sock:ro
-        command:
-          - --docker_only=true
-          - --listen_ip={{ monitoring_bind_address }}
-          - --port={{ monitoring_cadvisor_port }}
-          - --disable_metrics=percpu,sched,tcp,udp,resctrl,cpu_topology,advtcp,hugetlb,referenced_memory
-        # Replaces the image's localhost healthcheck, which fails IPv6-first under host networking. See ADR 0019.
-        healthcheck:
-          test:
-            - CMD
-            - wget
-            - --spider
-            - --quiet
-            - http://{{ monitoring_bind_address }}:{{ monitoring_cadvisor_port }}/healthz
-          interval: 30s
-          timeout: 5s
-          retries: 5
         log_driver: json-file
         log_options: "{{ monitoring_docker_log_options }}"
 

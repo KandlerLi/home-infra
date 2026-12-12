@@ -55,15 +55,9 @@ class MonitoringRoleTests(unittest.TestCase):
         # Mixed networking breaks scrapes: 127.0.0.1 in a bridge container is its own loopback.
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
 
-        # node-exporter, cAdvisor and Alloy: everything this role still runs.
-        self.assertEqual(tasks.count("        network_mode: host"), 3)
+        # node-exporter and Alloy: everything this role still runs.
+        self.assertEqual(tasks.count("        network_mode: host"), 2)
         self.assertNotIn("published_ports:", tasks)
-
-    def test_cadvisor_docker_socket_access_is_read_only(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn("/var/run/docker.sock:/var/run/docker.sock:ro", tasks)
-        self.assertNotIn("/var/run/docker.sock:/var/run/docker.sock:rw", tasks)
 
     def test_node_exporter_mounts_host_filesystems_read_only(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
@@ -183,7 +177,7 @@ class SecurityScanCoverageTests(unittest.TestCase):
         )
         scanned = {e["ref"] for e in scan["jobs"]["trivy-image"]["strategy"]["matrix"]["include"]}
 
-        for component in ("node_exporter", "cadvisor", "alloy"):
+        for component in ("node_exporter", "alloy"):
             with self.subTest(component=component):
                 ref = "{}:{}@{}".format(
                     defaults[f"monitoring_{component}_image_name"],
