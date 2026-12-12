@@ -5,28 +5,31 @@ services.
 
 ## Managed infrastructure
 
-- Base operating system packages
-- `/mnt/black-hdd` storage mount
-- Docker
-- Opt-in static landing page linking the other home services
-- Opt-in shared Traefik ingress fronting the services above
-- Opt-in Prometheus monitoring stack (host health, container health,
-  service reachability, certificate expiry), with Grafana itself now a
-  k3s-native copy ([`k3s-apps`](https://github.com/KandlerLi/k3s-apps)) instead of a Docker container here
-- Opt-in network-wide DNS ad-blocking (Blocky), with a Pi-hole-style
-  query-log dashboard in Grafana
-- KVM/QEMU and libvirt (needed for the k3s learning cluster below;
-  the isolated GitHub Actions runner VM that used to live here too is
-  gone -- see "Continuous integration")
+The homeserver hosts the k3s cluster; the applications run there
+([`k3s-apps`](https://github.com/KandlerLi/k3s-apps)). What stays on the host:
+
+- Base system: packages, Debian snapshot pinning, unattended upgrades,
+  the reboot-required marker
+- Storage: the `/mnt/black-hdd` and `/mnt/red-hdd` mounts, the host
+  directories and service accounts for k3s workloads' data and backups
+  (`*_backup`, `paperless_storage`, `nextcloud_storage`, with restic for
+  Nextcloud's files), and their NFS exports
+- KVM/QEMU and libvirt with the k3s VMs (`k3s.yml`), and the DNAT relay
+  that forwards public ports to the cluster (`k3s_ingress_forward`)
+- Host monitoring agents: node_exporter and Alloy (in Docker), the ntfy
+  relay, the GitHub runner exporter and the backup-freshness timer; the
+  monitoring server side runs in k3s (ADR 0035)
+- The Blocky IPv6 relay
+- Tang on `rasp` and a LUKS test volume, for the disk encryption work
+  (tracker #41)
 
 Each role has its own short `README.md` under `ansible/roles/<name>/`
 with its enable flag, key variables, and how it's invoked.
 
 ## Current physical host
 
-The managed host is a Fujitsu ESPRIMO P900 with an Intel Core i5-2400 and
-16 GiB DDR3 RAM. After the 2026-08-19 memory upgrade, Debian reported all
-16 GiB online and approximately 15.5 GiB usable after hardware reservations.
+A Fujitsu ESPRIMO P900 with an Intel Core i5-2400. Memory, disks and
+what was last checked live: [`home-infra-docs`](https://github.com/KandlerLi/home-infra-docs)' `current-state.md`.
 
 ## Prerequisites
 
