@@ -9,7 +9,7 @@ black_hdd_owner: "www-data"
 black_hdd_group: "www-data"
 black_hdd_mode: "02770"
 
-# Backup targets: k3s apps' backup directories, Nextcloud's restic repository and AIO's old Borg repository.
+# Backup targets: k3s apps' backup directories and Nextcloud's restic repository.
 red_hdd_device_uuid: "5ab85a44-1ed0-409e-bf52-340ad025e398"
 red_hdd_mount_point: "/mnt/red-hdd"
 red_hdd_filesystem: "ext4"
