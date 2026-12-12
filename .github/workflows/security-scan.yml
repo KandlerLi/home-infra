@@ -24,9 +24,6 @@ jobs:
             ref: ghcr.io/google/cadvisor:v0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
           - name: alloy
             ref: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
-          # Not digest-pinned (AIO recommends :latest), so this entry drifts with :latest.
-          - name: nextcloud-aio
-            ref: ghcr.io/nextcloud-releases/all-in-one:latest
     uses: KandlerLi/gha-common/.github/workflows/trivy-image.yml@v2.1.1
     with:
       image_name: ${{ matrix.name }}

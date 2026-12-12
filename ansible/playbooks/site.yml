@@ -7,7 +7,7 @@
   pre_tasks:
     # The only Secrets Manager values Ansible consumes directly; everything else flows through k3s-apps' Terraform.
     - name: Load Ansible-consumed secrets from AWS Secrets Manager
-      when: monitoring_enabled | bool or nextcloud_aio_oidc_enabled | bool or nextcloud_storage_restic_enabled | bool
+      when: monitoring_enabled | bool or nextcloud_storage_restic_enabled | bool
       block:
         - name: Fetch the home-infra/monitoring secret group
           ansible.builtin.set_fact:
@@ -19,11 +19,6 @@
           ansible.builtin.set_fact:
             _aws_secrets_prometheus: "{{ lookup('amazon.aws.secretsmanager_secret', 'home-infra/prometheus', region='eu-central-1') | from_json }}"
           when: monitoring_enabled | bool
-
-        - name: Fetch the home-infra/nextcloud secret group
-          ansible.builtin.set_fact:
-            _aws_secrets_nextcloud: "{{ lookup('amazon.aws.secretsmanager_secret', 'home-infra/nextcloud', region='eu-central-1') | from_json }}"
-          when: nextcloud_aio_oidc_enabled | bool
 
         # Ansible-only: k3s-eso-apps' home-infra/nextcloud-?????? doesn't match this name.
         - name: Fetch the home-infra/nextcloud-backup secret group
@@ -45,11 +40,6 @@
             monitoring_github_runner_exporter_token: "{{ _aws_secrets_prometheus.monitoring_github_runner_exporter_token | default('') }}"
           when: monitoring_enabled | bool
 
-        - name: Expose Nextcloud's own Authelia OIDC client secret under its existing variable name
-          ansible.builtin.set_fact:
-            authelia_oidc_nextcloud_client_secret: "{{ _aws_secrets_nextcloud.authelia_oidc_nextcloud_client_secret }}"
-          when: nextcloud_aio_oidc_enabled | bool
-
   roles:
     - base
     - debian_snapshot
@@ -67,7 +57,6 @@
     - nextcloud_storage
     - nfs_server
     - docker
-    - nextcloud_aio
     - monitoring
     # Writes into the monitoring role's textfile directory, next to backups.prom.
     - role: reboot_required

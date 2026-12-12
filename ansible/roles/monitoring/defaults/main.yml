@@ -29,7 +29,6 @@ monitoring_cadvisor_image_digest: >-
   sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
 monitoring_cadvisor_image: >-
   {{ monitoring_cadvisor_image_name }}:{{ monitoring_cadvisor_image_tag }}@{{ monitoring_cadvisor_image_digest }}
-# Not 8080: that is Nextcloud AIO's admin interface.
 monitoring_cadvisor_port: 8081
 monitoring_cadvisor_memory_limit: 256M
 monitoring_cadvisor_cpu_limit: 0.5
