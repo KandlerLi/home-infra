@@ -29,6 +29,9 @@ initialises the repository only when restic reports it missing (exit
 10), never on a wrong password, and runs the first backup when no run
 has succeeded yet.
 
+The role also installs `postgresql-client`: `scripts/verify-backups.sh` reads
+the dumps with its `pg_restore`.
+
 Runs before `nfs_server` in `site.yml`: `exportfs -ra` fails if an
 exported directory doesn't exist yet.
 

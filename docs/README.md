@@ -193,13 +193,17 @@ exporter repo list).
 ## Backup restore drill
 
 `scripts/verify-backups.sh` checks from the laptop that every backup on
-`/mnt/red-hdd` can actually be restored: the newest Authelia backup is a sound SQLite database that the current
-storage key decrypts, every Paperless export original matches its manifest
-checksum, and Nextcloud's newest dump and restic snapshot restore. It runs `scripts/verify-backups-remote.sh` as root on
-the homeserver in a scratch directory under `/mnt/red-hdd` that it deletes
-afterwards; the Authelia key (one key from Secrets Manager,
-skipped without an AWS session) and the sudo password travel on stdin only,
-and the output is PASS/FAIL lines, never contents. Restore procedures:
+`/mnt/red-hdd` can actually be restored: the SQLite backups are sound, every
+Paperless export original matches its manifest checksum, Stalwart's tarball
+extracts, and Nextcloud's newest dump and restic snapshot can be read. It runs
+`scripts/verify-backups-remote.sh` as root on the homeserver in a scratch
+directory under `/mnt/red-hdd` that it deletes afterwards. The sudo password
+travels on stdin only, and the output is PASS/FAIL lines, never contents.
+
+It needs `restic` and `pg_restore` on the homeserver, both installed by the
+`nextcloud_storage` role, and no Docker. Whether Authelia's current storage key
+decrypts its backup is checked every night by the `authelia-backup` CronJob in
+[`k3s-apps`](https://github.com/KandlerLi/k3s-apps). Restore procedures:
 [`home-infra-docs`](https://github.com/KandlerLi/home-infra-docs)' `runbooks/verify-backups.md`.
 
 ## Hardware maintenance shutdown

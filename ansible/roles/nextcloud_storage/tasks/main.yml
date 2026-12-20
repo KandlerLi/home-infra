@@ -24,9 +24,11 @@
               (see secrets-manager's runbooks/home-infra/nextcloud-backup.md).
           no_log: true
 
-        - name: Install restic
+        - name: Install restic and the restore drill's pg_restore
           ansible.builtin.apt:
-            name: restic
+            name:
+              - restic
+              - postgresql-client
             state: present
 
         - name: Create restic repository directory
