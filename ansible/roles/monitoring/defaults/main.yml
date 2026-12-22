@@ -25,9 +25,9 @@ monitoring_node_exporter_k3s_bind_address: ""
 monitoring_alloy_enabled: false
 monitoring_alloy_container_name: alloy
 monitoring_alloy_image_name: grafana/alloy
-monitoring_alloy_image_tag: v1.22.0
+monitoring_alloy_image_tag: v1.23.0
 monitoring_alloy_image_digest: >-
-  sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+  sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
 monitoring_alloy_image: >-
   {{ monitoring_alloy_image_name }}:{{ monitoring_alloy_image_tag }}@{{ monitoring_alloy_image_digest }}
 monitoring_alloy_port: 12345

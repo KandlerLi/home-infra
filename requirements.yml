@@ -1,7 +1,7 @@
 ---
 collections:
   - name: community.docker
-    version: "5.4.1"
+    version: "5.4.2"
 
   - name: community.libvirt
     version: "2.4.0"
@@ -11,4 +11,4 @@ collections:
 
   # For site.yml's Secrets Manager lookups.
   - name: amazon.aws
-    version: "12.1.0"
+    version: "12.2.0"

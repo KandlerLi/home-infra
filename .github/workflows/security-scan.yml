@@ -21,8 +21,8 @@ jobs:
           - name: node-exporter
             ref: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
           - name: alloy
-            ref: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
-    uses: KandlerLi/gha-common/.github/workflows/trivy-image.yml@v2.1.1
+            ref: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    uses: KandlerLi/gha-common/.github/workflows/trivy-image.yml@v2.1.2
     with:
       image_name: ${{ matrix.name }}
       image_ref: ${{ matrix.ref }}
@@ -35,6 +35,6 @@ jobs:
       packages: read
 
   gitleaks:
-    uses: KandlerLi/gha-common/.github/workflows/gitleaks.yml@v2.1.1
+    uses: KandlerLi/gha-common/.github/workflows/gitleaks.yml@v2.1.2
     permissions:
       contents: read
