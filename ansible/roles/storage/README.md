@@ -21,5 +21,21 @@ stores data there.
   VM's disk) stay consistently group-writable
   without each one managing permissions itself.
 
+## LUKS
+
+A drive whose filesystem sits in a LUKS container gets the container's UUID
+in `black_hdd_luks_uuid` / `red_hdd_luks_uuid` (default empty: no container).
+The role then adds the crypttab entry and opens the volume through its
+systemd unit, where `clevis-luks-askpass` answers the passphrase prompt
+through Tang ([`tang_server`](../tang_server/README.md)), at boot as well.
+
+- The filesystem UUID stays the one that gets mounted.
+- `nofail` keeps the boot going when Tang can't be reached. The mount waits
+  up to 15 minutes for the volume, because after a power cut the Pi running
+  Tang may come up later than this host.
+- The role never formats a disk or binds it to Tang. Both are manual steps,
+  so a wrong variable can't destroy data.
+- Emptying the UUID again leaves the crypttab entry in place; remove it by hand.
+
 See `tests/test_storage.py` for the invariants this role is expected to
 hold (mount-before-use ordering, UUID-based mounting, the setgid bit).

@@ -19,6 +19,19 @@ red_hdd_owner: "root"
 red_hdd_group: "root"
 red_hdd_mode: "0755"
 
+# UUID of the LUKS container a drive's filesystem sits in; empty: no container. See the README.
+black_hdd_luks_uuid: ""
+red_hdd_luks_uuid: ""
+
+# After a power cut Tang's Pi may boot slower than this host; the default device timeout is 90 s.
+storage_luks_mount_options: ",_netdev,x-systemd.device-timeout=15min"
+
+storage_luks_volumes:
+  - name: black_hdd
+    uuid: "{{ black_hdd_luks_uuid }}"
+  - name: red_hdd
+    uuid: "{{ red_hdd_luks_uuid }}"
+
 # Not nfs-server: systemd's nfs generator already ties it to every exported path.
 storage_hdd_dependent_services:
   - docker.service
