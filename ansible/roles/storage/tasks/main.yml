@@ -1,4 +1,54 @@
 ---
+- name: Unlock LUKS volumes at boot through Tang
+  when: storage_luks_volumes | selectattr('uuid') | list | length > 0
+  block:
+    - name: Install cryptsetup and Clevis
+      ansible.builtin.apt:
+        name:
+          - cryptsetup
+          # Debian 13 split it out of systemd: crypttab's generator and remote-cryptsetup.target.
+          - systemd-cryptsetup
+          - clevis
+          - clevis-luks
+          - clevis-systemd
+        state: present
+        update_cache: true
+        cache_valid_time: 86400
+
+    - name: Enable Clevis's boot-time unlock and the remote cryptsetup target
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+      loop:
+        - clevis-luks-askpass.path
+        - remote-cryptsetup.target
+
+    - name: Record the LUKS volumes in crypttab
+      ansible.builtin.lineinfile:
+        path: /etc/crypttab
+        regexp: "^{{ item.name }}\\s"
+        line: "{{ item.name }} UUID={{ item.uuid }} none luks,_netdev,nofail"
+        create: true
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ storage_luks_volumes | selectattr('uuid') | list }}"
+      register: storage_luks_crypttab
+
+    - name: Regenerate systemd units from crypttab
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: storage_luks_crypttab is changed
+
+    # Same path as at boot; this role never formats a disk, so a missing container fails here.
+    - name: Open the LUKS volumes through their systemd units
+      ansible.builtin.systemd_service:
+        name: "systemd-cryptsetup@{{ item.name }}.service"
+        state: started
+      loop: "{{ storage_luks_volumes | selectattr('uuid') | list }}"
+      timeout: 120
+      when: not ansible_check_mode
+
 - name: Ensure black HDD mount point exists
   ansible.builtin.file:
     path: "{{ black_hdd_mount_point }}"
@@ -12,7 +62,7 @@
     path: "{{ black_hdd_mount_point }}"
     src: "UUID={{ black_hdd_device_uuid }}"
     fstype: "{{ black_hdd_filesystem }}"
-    opts: "{{ black_hdd_mount_options }}"
+    opts: "{{ black_hdd_mount_options }}{{ storage_luks_mount_options if black_hdd_luks_uuid else '' }}"
     dump: "0"
     passno: "2"
     state: mounted
@@ -30,7 +80,7 @@
     path: "{{ red_hdd_mount_point }}"
     src: "UUID={{ red_hdd_device_uuid }}"
     fstype: "{{ red_hdd_filesystem }}"
-    opts: "{{ red_hdd_mount_options }}"
+    opts: "{{ red_hdd_mount_options }}{{ storage_luks_mount_options if red_hdd_luks_uuid else '' }}"
     dump: "0"
     passno: "2"
     state: mounted

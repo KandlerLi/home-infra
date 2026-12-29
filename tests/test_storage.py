@@ -67,6 +67,30 @@ class StorageRoleTests(unittest.TestCase):
         self.assertIn("daemon_reload: true", tasks)
         self.assertNotIn("state: restarted", tasks)
 
+    def test_drives_have_no_luks_container_by_default(self) -> None:
+        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
+
+        self.assertIn('black_hdd_luks_uuid: ""', defaults)
+        self.assertIn('red_hdd_luks_uuid: ""', defaults)
+
+    def test_never_formats_a_disk(self) -> None:
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+
+        for destructive in ("luksFormat", "mkfs", "wipefs", "reencrypt"):
+            self.assertNotIn(destructive, tasks)
+
+    def test_a_locked_volume_does_not_stop_the_boot(self) -> None:
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+
+        self.assertIn("none luks,_netdev,nofail", tasks)
+
+    def test_volumes_are_opened_before_the_mounts(self) -> None:
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+
+        self.assertLess(
+            tasks.index("Open the LUKS volumes"), tasks.index("Mount black HDD")
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
