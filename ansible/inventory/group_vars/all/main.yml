@@ -90,8 +90,9 @@ laptop_backup_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP3VR+78SyWww2
 # Host side of Paperless-ngx (ADR 0023): see the paperless_storage role.
 paperless_storage_enabled: true
 
-# Container UUID, chosen before formatting (storage role README).
+# Container UUIDs, chosen before formatting (storage role README).
 black_hdd_luks_uuid: "e9b9d88d-b3a1-44fa-9ab7-f67fe9dbfb9c"
+red_hdd_luks_uuid: "6843f78b-bfe8-4432-a597-6c3fefd4cc45"
 
 # Host side of Nextcloud on k3s (ADR 0033): see the nextcloud_storage role.
 nextcloud_storage_enabled: true
