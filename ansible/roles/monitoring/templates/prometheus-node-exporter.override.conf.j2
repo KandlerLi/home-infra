@@ -1,0 +1,20 @@
+# Managed by Ansible (monitoring role); hand edits are overwritten.
+[Service]
+# At boot 192.168.101.1 only exists once libvirt's network is up; the default 100 ms would hit the start limit first.
+RestartSec=5s
+MemoryMax={{ monitoring_node_exporter_memory_limit }}
+CPUQuota={{ monitoring_node_exporter_cpu_limit }}
+TasksMax={{ monitoring_node_exporter_tasks_limit }}
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native

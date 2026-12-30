@@ -275,150 +275,184 @@
         enabled: true
         state: started
 
-    # Pull by digest alone: see ADR 0019 for the endless "changed" this avoids.
-    - name: Pull pinned monitoring images
-      community.docker.docker_image:
-        name: "{{ item.name }}@{{ item.digest }}"
-        source: pull
-        state: present
-      loop:
-        - name: "{{ monitoring_node_exporter_image_name }}"
-          digest: "{{ monitoring_node_exporter_image_digest }}"
-      loop_control:
-        label: "{{ item.name }}@{{ item.digest }}"
+    # Written before the package: its first start would otherwise listen on every interface.
+    - name: Create node_exporter drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/prometheus-node-exporter.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
-    - name: Ensure node_exporter container is running
+    - name: Install node_exporter configuration
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - src: prometheus-node-exporter.default.j2
+          dest: /etc/default/prometheus-node-exporter
+        - src: prometheus-node-exporter.override.conf.j2
+          dest: /etc/systemd/system/prometheus-node-exporter.service.d/override.conf
+      loop_control:
+        label: "{{ item.dest }}"
+      register: monitoring_node_exporter_config
+
+    # It holds port 9100, which the package's first start needs.
+    - name: Remove the retired node_exporter container
       community.docker.docker_container:
-        name: "{{ monitoring_node_exporter_container_name }}"
-        image: "{{ monitoring_node_exporter_image }}"
-        state: started
-        restart_policy: "{{ monitoring_restart_policy }}"
-        network_mode: host
-        pid_mode: host
-        read_only: true
-        cap_drop:
-          - ALL
-        security_opts:
-          - no-new-privileges:true
-        memory: "{{ monitoring_node_exporter_memory_limit }}"
-        cpus: "{{ monitoring_node_exporter_cpu_limit }}"
-        pids_limit: "{{ monitoring_node_exporter_pids_limit }}"
-        volumes:
-          - /:/host:ro,rslave
-          - /proc:/host/proc:ro
-          - /sys:/host/sys:ro
-        # node_exporter takes --web.listen-address more than once; the k3s listener is additive.
-        command: >-
-          {{
-            [
-              '--path.rootfs=/host',
-              '--path.procfs=/host/proc',
-              '--path.sysfs=/host/sys',
-              '--web.listen-address=' ~ monitoring_bind_address ~ ':' ~ monitoring_node_exporter_port,
-              '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+)($|/)',
-              '--collector.textfile.directory=/host' ~ monitoring_backup_textfile_dir
-            ]
-            + (
-              ['--web.listen-address=' ~ monitoring_node_exporter_k3s_bind_address ~ ':' ~ monitoring_node_exporter_port]
-              if monitoring_node_exporter_k3s_bind_address | length > 0 else []
-            )
-          }}
-        log_driver: json-file
-        log_options: "{{ monitoring_docker_log_options }}"
+        name: node-exporter
+        state: absent
+
+    # No Recommends: they add root timers for SMART and apt metrics nobody reads.
+    - name: Install node_exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        install_recommends: false
+        update_cache: true
+
+    - name: Ensure node_exporter is enabled and running
+      ansible.builtin.systemd_service:
+        name: prometheus-node-exporter.service
+        enabled: true
+        daemon_reload: "{{ monitoring_node_exporter_config.changed }}"
+        state: "{{ 'restarted' if monitoring_node_exporter_config.changed else 'started' }}"
+      when: not ansible_check_mode
+
+    - name: Verify node_exporter is ready on host loopback
+      ansible.builtin.uri:
+        url: "http://{{ monitoring_bind_address }}:{{ monitoring_node_exporter_port }}/metrics"
+        method: GET
+        status_code: 200
+      register: monitoring_node_exporter_ready
+      retries: 10
+      delay: 2
+      until: monitoring_node_exporter_ready.status == 200
+      when: not ansible_check_mode
 
     - name: Ship the host journal to k3s' Loki
       when: monitoring_alloy_enabled | bool
       block:
-        - name: Create Alloy service account
-          ansible.builtin.user:
-            name: "{{ monitoring_alloy_container_user }}"
-            system: true
-            create_home: false
-            shell: /usr/sbin/nologin
+        - name: Install prerequisites for Grafana's repository
+          ansible.builtin.apt:
+            name:
+              - ca-certificates
+              - python3-debian
+            state: present
 
-        - name: Read Alloy service account
-          ansible.builtin.getent:
-            database: passwd
-            key: "{{ monitoring_alloy_container_user }}"
-
-        - name: Record Alloy runtime identity
-          ansible.builtin.set_fact:
-            monitoring_alloy_uid: >-
-              {{ ansible_facts.getent_passwd[monitoring_alloy_container_user][1] }}
-
-        # Alloy reads the journal through this group only, not as root.
-        - name: Read systemd-journal group
-          ansible.builtin.getent:
-            database: group
-            key: systemd-journal
-
-        - name: Record systemd-journal group id
-          ansible.builtin.set_fact:
-            monitoring_journal_gid: >-
-              {{ ansible_facts.getent_group['systemd-journal'][1] }}
-
-        - name: Create Alloy directory
+        - name: Create APT keyring directory
           ansible.builtin.file:
-            path: "{{ monitoring_data_dir }}/alloy"
+            path: /etc/apt/keyrings
             state: directory
-            owner: "{{ monitoring_alloy_container_user }}"
-            group: "{{ monitoring_alloy_container_user }}"
-            mode: "0750"
+            owner: root
+            group: root
+            mode: "0755"
 
-        - name: Install Alloy configuration
-          ansible.builtin.template:
-            src: alloy.alloy.j2
-            dest: "{{ monitoring_config_dir }}/config.alloy"
+        - name: Download Grafana repository signing key
+          ansible.builtin.get_url:
+            url: https://apt.grafana.com/gpg.key
+            dest: /etc/apt/keyrings/grafana.asc
             owner: root
             group: root
             mode: "0644"
-          register: monitoring_alloy_config
 
-        - name: Pull pinned Alloy image
-          community.docker.docker_image:
-            name: "{{ monitoring_alloy_image_name }}@{{ monitoring_alloy_image_digest }}"
-            source: pull
+        - name: Configure Grafana repository
+          ansible.builtin.deb822_repository:
+            name: grafana
+            types: deb
+            uris:
+              - https://apt.grafana.com
+            suites:
+              - stable
+            components:
+              - main
+            architectures:
+              - amd64
+            signed_by: /etc/apt/keyrings/grafana.asc
             state: present
 
-        - name: Ensure Alloy container is running
+        # Installing doesn't start it, so the configuration can follow.
+        - name: Install the pinned Alloy package
+          ansible.builtin.apt:
+            name: "alloy={{ monitoring_alloy_version }}"
+            state: present
+            update_cache: true
+            allow_change_held_packages: true
+          when: not ansible_check_mode
+
+        - name: Hold the Alloy package
+          ansible.builtin.dpkg_selections:
+            name: alloy
+            selection: hold
+          when: not ansible_check_mode
+
+        - name: Create Alloy drop-in directory
+          ansible.builtin.file:
+            path: /etc/systemd/system/alloy.service.d
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Install Alloy configuration
+          ansible.builtin.template:
+            src: "{{ item.src }}"
+            dest: "{{ item.dest }}"
+            owner: root
+            group: root
+            mode: "0644"
+          loop:
+            - src: alloy.alloy.j2
+              dest: /etc/alloy/config.alloy
+            - src: alloy.default.j2
+              dest: /etc/default/alloy
+            - src: alloy.override.conf.j2
+              dest: /etc/systemd/system/alloy.service.d/override.conf
+          loop_control:
+            label: "{{ item.dest }}"
+          register: monitoring_alloy_config
+          when: not ansible_check_mode
+
+        - name: Remove the retired Alloy container
           community.docker.docker_container:
-            name: "{{ monitoring_alloy_container_name }}"
-            image: "{{ monitoring_alloy_image }}"
-            state: started
-            recreate: "{{ monitoring_alloy_config.changed }}"
-            restart_policy: "{{ monitoring_restart_policy }}"
-            network_mode: host
-            user: "{{ monitoring_alloy_uid }}:{{ monitoring_journal_gid }}"
-            read_only: true
-            cap_drop:
-              - ALL
-            security_opts:
-              - no-new-privileges:true
-            memory: "{{ monitoring_alloy_memory_limit }}"
-            cpus: "{{ monitoring_alloy_cpu_limit }}"
-            pids_limit: "{{ monitoring_alloy_pids_limit }}"
-            volumes:
-              - "{{ monitoring_config_dir }}/config.alloy:/etc/alloy/config.alloy:ro"
-              # Not under /var/lib/alloy: the image keeps it 0770 alloy, which our uid can't traverse.
-              - "{{ monitoring_data_dir }}/alloy:/alloy-data"
-              - /var/log/journal:/var/log/journal:ro
-              - /etc/machine-id:/etc/machine-id:ro
-            tmpfs:
-              - /tmp:rw,noexec,nosuid,nodev,size=32m
-            comparisons:
-              volumes: strict
-            command:
-              - run
-              - --server.http.listen-addr=127.0.0.1:{{ monitoring_alloy_port }}
-              - --storage.path=/alloy-data
-              - --disable-reporting
-              - /etc/alloy/config.alloy
-            log_driver: json-file
-            log_options: "{{ monitoring_docker_log_options }}"
+            name: alloy
+            state: absent
+
+        # Carries the journal position over; without it Alloy sends the last week again.
+        - name: Take over the container's journal position
+          ansible.builtin.command:
+            argv:
+              - cp
+              - -rT
+              - "{{ monitoring_data_dir }}/alloy"
+              - /var/lib/alloy/data
+            creates: /var/lib/alloy/data/loki.source.journal.host
+            removes: "{{ monitoring_data_dir }}/alloy"
+          register: monitoring_alloy_position
+
+        - name: Hand the journal position to the package's account
+          ansible.builtin.file:
+            path: /var/lib/alloy/data
+            state: directory
+            owner: alloy
+            group: alloy
+            recurse: true
+          when: monitoring_alloy_position.changed and not ansible_check_mode
+
+        - name: Ensure Alloy is enabled and running
+          ansible.builtin.systemd_service:
+            name: alloy.service
+            enabled: true
+            daemon_reload: "{{ monitoring_alloy_config.changed }}"
+            state: "{{ 'restarted' if monitoring_alloy_config.changed else 'started' }}"
+          when: not ansible_check_mode
 
         - name: Verify Alloy is ready on host loopback
           ansible.builtin.uri:
-            url: "http://127.0.0.1:{{ monitoring_alloy_port }}/-/ready"
+            url: "http://{{ monitoring_bind_address }}:{{ monitoring_alloy_port }}/-/ready"
             method: GET
             status_code: 200
           register: monitoring_alloy_ready
@@ -426,9 +460,3 @@
           delay: 2
           until: monitoring_alloy_ready.status == 200
           when: not ansible_check_mode
-
-    - name: Remove the Alloy container when disabled
-      community.docker.docker_container:
-        name: "{{ monitoring_alloy_container_name }}"
-        state: absent
-      when: not monitoring_alloy_enabled | bool

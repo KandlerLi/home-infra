@@ -1,39 +1,12 @@
 name: Security scan
 
-# trivy image scan of every pinned image, informational. trivy config doesn't cover Ansible, see ADR 0022.
-
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
-  # Weekly: new CVEs in unchanged images, see trivy-image below.
-  schedule:
-    - cron: "23 5 * * 1"
 
 jobs:
-  # Informational on PR/push; the weekly run fails on fixable CRITICALs, which GitHub emails about.
-  trivy-image:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: node-exporter
-            ref: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
-          - name: alloy
-            ref: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
-    uses: KandlerLi/gha-common/.github/workflows/trivy-image.yml@v2.1.2
-    with:
-      image_name: ${{ matrix.name }}
-      image_ref: ${{ matrix.ref }}
-      fail_on_severity: ${{ github.event_name == 'schedule' && 'CRITICAL' || '' }}
-      # GitHub-hosted: the scan needs no AWS or homeserver access.
-      runs_on: '["ubuntu-latest"]'
-    # trivy-image's job asks for packages: read (GHCR login); a caller granting less fails at startup.
-    permissions:
-      contents: read
-      packages: read
-
   gitleaks:
     uses: KandlerLi/gha-common/.github/workflows/gitleaks.yml@v2.1.2
     permissions:

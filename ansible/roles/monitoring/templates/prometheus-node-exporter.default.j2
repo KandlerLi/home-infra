@@ -1,0 +1,2 @@
+# Managed by Ansible (monitoring role); hand edits are overwritten.
+ARGS="--collector.textfile.directory={{ monitoring_backup_textfile_dir }} --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+)($|/) --web.listen-address={{ monitoring_bind_address }}:{{ monitoring_node_exporter_port }}{% if monitoring_node_exporter_k3s_bind_address | length > 0 %} --web.listen-address={{ monitoring_node_exporter_k3s_bind_address }}:{{ monitoring_node_exporter_port }}{% endif %}"
