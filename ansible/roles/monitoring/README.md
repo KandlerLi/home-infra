@@ -7,8 +7,11 @@ Grafana and Alertmanager all run in k3s (`monitoring` namespace,
 physical host:
 
 - **node_exporter** (host metrics, plus the backup-freshness textfile
-  below), `network_mode: host` on loopback. It also listens on `192.168.101.1`
-  (`monitoring_node_exporter_k3s_bind_address`) for k3s' Prometheus.
+  below): Debian's `prometheus-node-exporter` with a systemd drop-in, on
+  loopback and on `192.168.101.1`
+  (`monitoring_node_exporter_k3s_bind_address`) for k3s' Prometheus. That
+  address only exists once libvirt's network is up, so after a boot the
+  unit restarts every 5 s until it does.
 - **ntfy relay** (`files/ntfy_relay.py`, systemd): Alertmanager can't
   template ntfy's payload, so it posts webhooks here and the relay
   forwards them to ntfy. Alerting stays dual-channel (ntfy and email)
@@ -31,8 +34,10 @@ physical host:
   journal to k3s' Loki (`monitoring_alloy_loki_address`, validated to be
   `loki-svc` at `192.168.101.10:3100`), labels `unit`, `level`,
   `syslog_identifier`, `boot_id` (`boot_id` picks out the boot before a
-  crash). It runs as its own account in the `systemd-journal` group with
-  the journal mounted read-only, never as root; its UI stays on loopback.
+  crash). Grafana's `alloy` package, pinned to an exact version
+  (`monitoring_alloy_version`) and held; Renovate bumps it. It runs as
+  the package's `alloy` account, never as root, and of `/var/log` only
+  sees the journal, read-only; its UI stays on loopback.
 - **Backup freshness**: host-side backups (`monitoring_backup_markers`)
   are the mtime of a file each run only writes on success, exported by
   the `backup-freshness` timer through node_exporter's textfile
@@ -46,8 +51,10 @@ locked to `192.168.101.1` by validation, never `0.0.0.0`.
 
 The role removes what ADR 0035 moved: the Prometheus, blackbox_exporter
 and Loki containers, their config files and the kubelet scrape token.
-Their data (`monitoring_data_dir`'s `prometheus` and `loki`) stays for a
-rollback until ADR 0035's last step. Grafana's and Alertmanager's old
+It also removes the node_exporter and Alloy containers, both systemd
+services now. What they leave behind (`monitoring_data_dir`'s `prometheus`,
+`loki` and `alloy`, the `monitoring-alloy` account) stays for a rollback
+until ADR 0035's last step. Grafana's and Alertmanager's old
 local state is removed the same way.
 
 Needs `monitoring_ntfy_topic` in the `home-infra/monitoring` AWS Secrets

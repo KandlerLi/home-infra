@@ -25,16 +25,6 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertIn("monitoring_enabled: false", defaults)
         self.assertIn("monitoring_bind_address: 127.0.0.1", defaults)
 
-    def test_image_pull_task_uses_digest_only_not_tag_and_digest(self) -> None:
-        # A name:tag@digest pull leaves an untagged image, so the pull task never became idempotent.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn(
-            'name: "{{ item.name }}@{{ item.digest }}"', tasks
-        )
-        # Exact task body: the tag@digest string is still correct in the docker_container tasks.
-        self.assertNotIn('name: "{{ item }}"\n        source: pull', tasks)
-
     def test_secrets_are_required_not_left_default(self) -> None:
         # Empty defaults that must be set via Secrets Manager before the first deploy.
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
@@ -51,37 +41,73 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertNotIn("monitoring_ses_smtp", site)
         self.assertNotIn("monitoring_ses_smtp", defaults)
 
-    def test_every_container_uses_host_networking_consistently(self) -> None:
-        # Mixed networking breaks scrapes: 127.0.0.1 in a bridge container is its own loopback.
+    def test_agents_run_without_containers(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
 
-        # node-exporter and Alloy: everything this role still runs.
-        self.assertEqual(tasks.count("        network_mode: host"), 2)
-        self.assertNotIn("published_ports:", tasks)
+        self.assertNotIn("docker_image", tasks)
+        # Docker is only still used to remove what it ran before.
+        for call in tasks.split("community.docker.docker_container:")[1:]:
+            self.assertIn("state: absent", call.split("- name:", 1)[0])
 
-    def test_node_exporter_mounts_host_filesystems_read_only(self) -> None:
+    def test_node_exporter_never_listens_on_every_interface(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn("/:/host:ro,rslave", tasks)
-        self.assertIn("/proc:/host/proc:ro", tasks)
-        self.assertIn("/sys:/host/sys:ro", tasks)
-        self.assertIn("--path.rootfs=/host", tasks)
-
-    def test_alloy_reads_the_journal_read_only_as_the_journal_group_not_root(
-        self,
-    ) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        alloy_task = tasks.split("Ensure Alloy container is running", 1)[1].split(
-            "- name:", 1
-        )[0]
-
-        self.assertIn(
-            'user: "{{ monitoring_alloy_uid }}:{{ monitoring_journal_gid }}"',
-            alloy_task,
+        # The package starts the service itself, so its arguments have to be there first.
+        self.assertLess(
+            tasks.index("Install node_exporter configuration"),
+            tasks.index("- name: Install node_exporter\n"),
         )
-        self.assertIn("/var/log/journal:/var/log/journal:ro", alloy_task)
-        self.assertIn("--server.http.listen-addr=127.0.0.1:", alloy_task)
-        self.assertNotIn("docker.sock", alloy_task)
+
+        loopback_only = render("prometheus-node-exporter.default.j2")
+        self.assertEqual(loopback_only.count("--web.listen-address="), 1)
+        self.assertIn("--web.listen-address=127.0.0.1:9100", loopback_only)
+
+        both = render(
+            "prometheus-node-exporter.default.j2",
+            monitoring_node_exporter_k3s_bind_address="192.168.101.1",
+            monitoring_backup_textfile_dir="/var/lib/monitoring/node-exporter-textfile",
+        )
+        self.assertEqual(both.count("--web.listen-address="), 2)
+        self.assertIn("--web.listen-address=192.168.101.1:9100", both)
+        self.assertIn(
+            "--collector.textfile.directory=/var/lib/monitoring/node-exporter-textfile",
+            both,
+        )
+
+    def test_agents_retry_slowly_enough_to_outlast_the_boot(self) -> None:
+        # 192.168.101.1 appears after boot; five restarts within 10 s would give up for good.
+        for name in ("prometheus-node-exporter", "alloy"):
+            with self.subTest(unit=name):
+                self.assertIn("RestartSec=5s", render(f"{name}.override.conf.j2"))
+
+    def test_agents_are_sandboxed(self) -> None:
+        for name in ("prometheus-node-exporter", "alloy"):
+            unit = render(f"{name}.override.conf.j2")
+            for setting in (
+                "NoNewPrivileges=true",
+                "CapabilityBoundingSet=\n",
+                "ProtectSystem=strict",
+            ):
+                with self.subTest(unit=name, setting=setting):
+                    self.assertIn(setting, unit)
+
+    def test_alloy_sees_only_the_journal_and_stays_on_loopback(self) -> None:
+        unit = render("alloy.override.conf.j2")
+
+        self.assertIn("TemporaryFileSystem=/var/log:ro", unit)
+        self.assertIn("BindReadOnlyPaths=/var/log/journal", unit)
+        # The package's own unit runs it as alloy; nothing here may change that.
+        self.assertNotIn("User=", unit)
+        self.assertIn(
+            "--server.http.listen-addr=127.0.0.1:12345", render("alloy.default.j2")
+        )
+
+    def test_alloy_is_pinned_and_held(self) -> None:
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        defaults = yaml.safe_load((ROLE_ROOT / "defaults/main.yml").read_text())
+
+        self.assertRegex(defaults["monitoring_alloy_version"], r"^\d+\.\d+\.\d+-\d+$")
+        self.assertIn('name: "alloy={{ monitoring_alloy_version }}"', tasks)
+        self.assertIn("selection: hold", tasks)
 
     def test_alloy_pushes_the_journal_to_loki(self) -> None:
         rendered = render("alloy.alloy.j2", inventory_hostname="homeserver")
@@ -143,12 +169,6 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertIn('Environment="LISTEN_HOST_K3S=192.168.101.1"', rendered)
 
     def test_backup_freshness_writes_atomically_into_the_textfile_dir(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        self.assertIn(
-            "'--collector.textfile.directory=/host' ~ monitoring_backup_textfile_dir",
-            tasks,
-        )
-
         script = render(
             "backup-freshness.sh.j2",
             monitoring_backup_textfile_dir="/var/lib/monitoring/node-exporter-textfile",
@@ -168,24 +188,6 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertIn("ProtectSystem=strict", unit)
         self.assertIn("ReadWritePaths=/var/lib/monitoring/node-exporter-textfile", unit)
         self.assertIn("PrivateNetwork=true", unit)
-
-class SecurityScanCoverageTests(unittest.TestCase):
-    def test_every_pinned_image_is_scanned_at_its_pinned_digest(self) -> None:
-        defaults = yaml.safe_load((ROLE_ROOT / "defaults/main.yml").read_text())
-        scan = yaml.safe_load(
-            (PROJECT_ROOT / ".github/workflows/security-scan.yml").read_text()
-        )
-        scanned = {e["ref"] for e in scan["jobs"]["trivy-image"]["strategy"]["matrix"]["include"]}
-
-        for component in ("node_exporter", "alloy"):
-            with self.subTest(component=component):
-                ref = "{}:{}@{}".format(
-                    defaults[f"monitoring_{component}_image_name"],
-                    defaults[f"monitoring_{component}_image_tag"],
-                    defaults[f"monitoring_{component}_image_digest"].strip(),
-                )
-                self.assertIn(ref, scanned)
-
 
 class GrafanaK3sMigrationTests(unittest.TestCase):
     def test_no_container_image_or_verify_tasks_remain(self) -> None:

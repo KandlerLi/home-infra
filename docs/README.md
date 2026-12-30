@@ -16,8 +16,8 @@ The homeserver hosts the k3s cluster; the applications run there
   Nextcloud's files), and their NFS exports
 - KVM/QEMU and libvirt with the k3s VMs (`k3s.yml`), and the DNAT relay
   that forwards public ports to the cluster (`k3s_ingress_forward`)
-- Host monitoring agents: node_exporter and Alloy (in Docker), the ntfy
-  relay, the GitHub runner exporter and the backup-freshness timer; the
+- Host monitoring agents: node_exporter and Alloy, the ntfy relay,
+  the GitHub runner exporter and the backup-freshness timer; the
   monitoring server side runs in k3s (ADR 0035)
 - The Blocky IPv6 relay
 - Tang on `rasp` and a LUKS test volume, for the disk encryption work

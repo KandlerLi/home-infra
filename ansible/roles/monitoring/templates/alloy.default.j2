@@ -1,0 +1,4 @@
+# Managed by Ansible (monitoring role); hand edits are overwritten.
+CONFIG_FILE="/etc/alloy/config.alloy"
+CUSTOM_ARGS="--server.http.listen-addr={{ monitoring_bind_address }}:{{ monitoring_alloy_port }} --disable-reporting"
+RESTART_ON_UPGRADE=true

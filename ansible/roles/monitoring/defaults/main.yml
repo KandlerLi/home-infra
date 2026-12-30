@@ -2,39 +2,25 @@
 monitoring_enabled: false
 
 monitoring_bind_address: 127.0.0.1
-monitoring_restart_policy: unless-stopped
 monitoring_config_dir: /etc/monitoring
 monitoring_data_dir: /var/lib/monitoring
 
-# node_exporter. Every container runs network_mode: host (ADR 0017), so scrapes use 127.0.0.1.
-monitoring_node_exporter_container_name: node-exporter
-monitoring_node_exporter_image_name: prom/node-exporter
-monitoring_node_exporter_image_tag: v1.13.1
-monitoring_node_exporter_image_digest: >-
-  sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
-monitoring_node_exporter_image: >-
-  {{ monitoring_node_exporter_image_name }}:{{ monitoring_node_exporter_image_tag }}@{{ monitoring_node_exporter_image_digest }}
+# node_exporter comes from Debian (ADR 0035), so its version follows the debian_snapshot role.
 monitoring_node_exporter_port: 9100
 monitoring_node_exporter_memory_limit: 128M
-monitoring_node_exporter_cpu_limit: 0.5
-monitoring_node_exporter_pids_limit: 64
+monitoring_node_exporter_cpu_limit: 50%
+monitoring_node_exporter_tasks_limit: 64
 # Additional listener for k3s' Prometheus (ADR 0035); only 192.168.101.1 passes validation.
 monitoring_node_exporter_k3s_bind_address: ""
 
 # Alloy ships this host's journal to k3s' Loki (ADR 0035); k3s-apps' Alloy ships the Pod logs.
 monitoring_alloy_enabled: false
-monitoring_alloy_container_name: alloy
-monitoring_alloy_image_name: grafana/alloy
-monitoring_alloy_image_tag: v1.23.0
-monitoring_alloy_image_digest: >-
-  sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
-monitoring_alloy_image: >-
-  {{ monitoring_alloy_image_name }}:{{ monitoring_alloy_image_tag }}@{{ monitoring_alloy_image_digest }}
+# Exact version from Grafana's apt repository, held; Renovate bumps it (see the README).
+monitoring_alloy_version: "1.23.0-1"
 monitoring_alloy_port: 12345
 monitoring_alloy_memory_limit: 256M
-monitoring_alloy_cpu_limit: 0.5
-monitoring_alloy_pids_limit: 128
-monitoring_alloy_container_user: monitoring-alloy
+monitoring_alloy_cpu_limit: 50%
+monitoring_alloy_tasks_limit: 128
 # How far back Alloy reads on its very first start; afterwards it resumes from its saved position.
 monitoring_alloy_journal_max_age: 168h
 # k3s' loki-svc, the only value that passes validation.
@@ -78,8 +64,3 @@ monitoring_backup_markers:
     path: /mnt/red-hdd/minecraft-backup/*.tar.gz
 monitoring_backup_textfile_dir: "{{ monitoring_data_dir }}/node-exporter-textfile"
 monitoring_backup_freshness_script: /usr/local/lib/monitoring/backup-freshness.sh
-
-# Shared Docker logging bounds.
-monitoring_docker_log_options:
-  max-size: 10m
-  max-file: "3"
