@@ -26,8 +26,8 @@ flag) -- first role in `site.yml`.
 - Adds `admin_user` to the `www-data` group and sets zsh as its login
   shell.
 - Pins IPv6 address generation on `enp0s25` to EUI-64 (MAC-derived)
-  via kernel sysctl (`addr_gen_mode`/`use_tempaddr`) -- see
-  the private task list's "Homeserver has no stable IPv6 address" for why.
+  via kernel sysctl (`addr_gen_mode`/`use_tempaddr`), so its
+  address stays the same across reboots.
   Doesn't bounce the interface itself (this Ansible run is SSHing over
   it); flags that a manual recycle is still needed for the change to
   actually take effect.

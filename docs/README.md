@@ -18,7 +18,6 @@ The homeserver hosts the k3s cluster; the applications run there
   that forwards public ports to the cluster (`k3s_ingress_forward`)
 - Host monitoring agents: node_exporter, Alloy and the backup-freshness
   timer; the monitoring server side runs in k3s (ADR 0035)
-- The Blocky IPv6 relay
 - Tang on `rasp`, which unlocks the homeserver's encrypted HDDs at boot
 
 Each role has its own short `README.md` under `ansible/roles/<name>/`
