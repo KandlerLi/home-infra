@@ -100,3 +100,10 @@
     k3s_ingress_forward_policy_result is changed
     or k3s_ingress_forward_accept_result is changed
     or k3s_ingress_forward_dnat_result is changed
+
+# libvirt adds its own rules at every start; its chains and jumps stay, because their order matters.
+- name: Drop libvirt's own rules from the saved ruleset
+  ansible.builtin.lineinfile:
+    path: /etc/iptables/rules.v4
+    regexp: '^(\[\d+:\d+\] )?-A LIBVIRT_'
+    state: absent

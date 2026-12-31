@@ -76,6 +76,10 @@ the packet level -- k3s's own Traefik ([`k3s-apps`](https://github.com/KandlerLi
   save`, only when a rule actually changed) so the relay survives a
   reboot -- debconf-preseeded to skip its install-time interactive
   prompt.
+- **libvirt's own rules are not saved.** libvirt adds them at every
+  start, so a saved copy came back as a duplicate after each reboot. Its
+  empty chains and their jumps stay in the file: they keep this role's
+  `ACCEPT` rules ahead of libvirt's.
 - **A real toggle, not just a skip-guard**: `state` on both iptables
   tasks flips between `present`/`absent` off
   `k3s_ingress_forward_enabled` directly, so disabling this role
