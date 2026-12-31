@@ -10,9 +10,16 @@
         | map(attribute='target_ip', default=k3s_ingress_forward_target_ip)
         | difference(k3s_ingress_forward_allowed_target_ips)
         | length == 0
+      - k3s_ingress_forward_robot_ip == "203.0.113.10"
+      - >-
+        k3s_ingress_forward_rules
+        | map(attribute='destination', default=ansible_host)
+        | difference([ansible_host, k3s_ingress_forward_robot_ip])
+        | length == 0
     fail_msg: >-
       k3s_ingress_forward_target_ip must stay pinned to k3s-node-1's own
-      static address, and every rule must target node-1 or node-3 -- this
+      static address, every rule must target node-1 or node-3, and match
+      only this host's address or the robot vacuum's fixed one -- this
       role forwards real public traffic, so a silent typo here would relay
       it to the wrong place entirely.
 
@@ -73,8 +80,8 @@
     chain: PREROUTING
     # Excludes the k3s VM's own outbound traffic.
     in_interface: "!{{ k3s_ingress_forward_target_bridge }}"
-    # Only packets addressed to this host.
-    destination: "{{ ansible_host }}"
+    # Only packets addressed to this host, or to the robot vacuum's address.
+    destination: "{{ item.destination | default(ansible_host) }}"
     protocol: "{{ item.protocol | default('tcp') }}"
     destination_port: "{{ item.public_port }}"
     jump: DNAT

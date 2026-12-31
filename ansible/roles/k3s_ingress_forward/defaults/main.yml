@@ -11,12 +11,19 @@ k3s_ingress_forward_allowed_target_ips:
 # Excluded from the DNAT match, or the VM's own outbound traffic gets hairpinned.
 k3s_ingress_forward_target_bridge: virbr11
 
-# public_port on the homeserver, target_port on the k3s Service (or node port), protocol and target_ip per rule.
+# The one address besides the homeserver's own that a rule may match: a documentation address (RFC 5737), never routed on
+# the internet. The FRITZ!Box routes it here for the robot vacuum, which refuses private addresses (ADR 0043).
+k3s_ingress_forward_robot_ip: 203.0.113.10
+
+# public_port on the homeserver, target_port on the k3s Service (or node port), protocol, target_ip and destination per rule.
 k3s_ingress_forward_rules:
   - public_port: 80
     target_port: 80
   - public_port: 443
     target_port: 443
+  - public_port: 443
+    target_port: 443
+    destination: "{{ k3s_ingress_forward_robot_ip }}"
   # DNS to Blocky, tcp and udp.
   - public_port: 53
     target_port: 53
