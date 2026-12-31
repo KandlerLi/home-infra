@@ -38,7 +38,10 @@ Service), so it lives in that role instead of here.
   [`home-infra-docs`](https://github.com/KandlerLi/home-infra-docs)' history.md ("k3s learning
   cluster") for the full reasoning. This role inserts its own
   narrowly-scoped `ACCEPT` at the very top of the base `FORWARD`
-  chain, ahead of Docker's and libvirt's own chains alike.
+  chain, ahead of libvirt's own chains.
+- **The `FORWARD` policy is `DROP`**: this host forwards only what a rule
+  here or in libvirt's chains accepts. Docker used to set that policy; since
+  it is gone (ADR 0035), this role does.
 - **`k3s_ingress_forward_rules` is a list**, not a fixed pair of
   ports, specifically so a rehearsal can override it at apply time
   (e.g. `-e '{"k3s_ingress_forward_rules": [{"public_port": 8443,

@@ -45,9 +45,7 @@ class MonitoringRoleTests(unittest.TestCase):
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
 
         self.assertNotIn("docker_image", tasks)
-        # Docker is only still used to remove what it ran before.
-        for call in tasks.split("community.docker.docker_container:")[1:]:
-            self.assertIn("state: absent", call.split("- name:", 1)[0])
+        self.assertNotIn("docker_container", tasks)
 
     def test_node_exporter_never_listens_on_every_interface(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
@@ -222,19 +220,6 @@ class GrafanaK3sMigrationTests(unittest.TestCase):
             with self.subTest(template=dead_template):
                 self.assertFalse((ROLE_ROOT / "templates" / dead_template).exists())
 
-    def test_old_local_state_is_actively_removed(self) -> None:
-        # Removing old state keeps an unrelated site.yml run from resurrecting the container.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn("Remove retired local monitoring state", tasks)
-        cleanup_task = tasks.split(
-            "Remove retired local monitoring state", 1
-        )[1].split("- name:", 1)[0]
-        self.assertIn("monitoring_config_dir }}/grafana", cleanup_task)
-        self.assertIn("monitoring_data_dir }}/grafana", cleanup_task)
-        self.assertIn("monitoring_data_dir }}/secrets", cleanup_task)
-        self.assertIn("state: absent", cleanup_task)
-
 
 class AlertmanagerK3sMigrationTests(unittest.TestCase):
     def test_no_container_image_or_config_tasks_remain(self) -> None:
@@ -261,15 +246,6 @@ class AlertmanagerK3sMigrationTests(unittest.TestCase):
         self.assertFalse(
             (ROLE_ROOT / "templates" / "alertmanager.yml.j2").exists()
         )
-
-    def test_old_local_state_is_included_in_the_cleanup_task(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        cleanup_task = tasks.split(
-            "Remove retired local monitoring state", 1
-        )[1].split("- name:", 1)[0]
-        self.assertIn("monitoring_config_dir }}/alertmanager.yml", cleanup_task)
-        self.assertIn("monitoring_data_dir }}/alertmanager", cleanup_task)
 
 
 class PrometheusLokiK3sMigrationTests(unittest.TestCase):
@@ -317,33 +293,6 @@ class PrometheusLokiK3sMigrationTests(unittest.TestCase):
         ):
             with self.subTest(path=dead):
                 self.assertFalse((ROLE_ROOT / dead).exists())
-
-    def test_containers_and_config_are_removed_but_data_kept(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        containers = tasks.split(
-            "Remove retired host Prometheus, blackbox and Loki containers", 1
-        )[1].split("\n  - name:", 1)[0]
-        for name in ("prometheus", "blackbox-exporter", "loki"):
-            with self.subTest(container=name):
-                self.assertIn(f"- {name}\n", containers)
-        self.assertIn("state: absent", containers)
-
-        cleanup = tasks.split("Remove retired local monitoring state", 1)[1].split(
-            "- name:", 1
-        )[0]
-        for path in (
-            "monitoring_config_dir }}/prometheus.yml",
-            "monitoring_config_dir }}/alert_rules.yml",
-            "monitoring_config_dir }}/blackbox",
-            "monitoring_config_dir }}/loki.yml",
-            "monitoring_data_dir }}/prometheus-k3s",
-        ):
-            with self.subTest(path=path):
-                self.assertIn(path, cleanup)
-        # The data stays for a rollback until ADR 0035's last step.
-        self.assertNotIn("monitoring_data_dir }}/prometheus\"", cleanup)
-        self.assertNotIn("monitoring_data_dir }}/loki\"", cleanup)
 
     def test_alloy_target_is_locked_to_k3s_loki(self) -> None:
         defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")

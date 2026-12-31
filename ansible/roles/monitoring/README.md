@@ -49,14 +49,6 @@ physical host:
 Every `*_k3s_bind_address` is additive (loopback keeps working) and
 locked to `192.168.101.1` by validation, never `0.0.0.0`.
 
-The role removes what ADR 0035 moved: the Prometheus, blackbox_exporter
-and Loki containers, their config files and the kubelet scrape token.
-It also removes the node_exporter and Alloy containers, both systemd
-services now. What they leave behind (`monitoring_data_dir`'s `prometheus`,
-`loki` and `alloy`, the `monitoring-alloy` account) stays for a rollback
-until ADR 0035's last step. Grafana's and Alertmanager's old
-local state is removed the same way.
-
 Needs `monitoring_ntfy_topic` in the `home-infra/monitoring` AWS Secrets
 Manager group before first enabling. The SES credentials in that group
 are k3s' business (Alertmanager, Stalwart, Authelia); this role doesn't

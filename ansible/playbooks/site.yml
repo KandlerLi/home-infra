@@ -56,7 +56,7 @@
     - paperless_storage
     - nextcloud_storage
     - nfs_server
-    - docker
+    - docker_removal
     - monitoring
     # Writes into the monitoring role's textfile directory, next to backups.prom.
     - role: reboot_required

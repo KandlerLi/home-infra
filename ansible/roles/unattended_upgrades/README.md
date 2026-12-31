@@ -4,7 +4,7 @@ Daily unattended **security** updates (Debian's `trixie-security` only)
 on the homeserver (`site.yml`) and both k3s VMs (`k3s.yml`). Tracker #42.
 
 - Point releases come through the `debian_snapshot` role's pinned
-  timestamp, Docker through the `docker` role's pinned versions, both
+  timestamp, Alloy through the `monitoring` role's pinned version, both
   bumped by Renovate; speedtest stays manual.
   `52unattended-upgrades-local` `#clear`s the origin list from Debian's
   own `50unattended-upgrades`, which also takes point releases.

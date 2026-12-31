@@ -45,25 +45,3 @@
     - name: Display disk usage result
       ansible.builtin.debug:
         var: disk_usage.stdout_lines
-
-    - name: Check Docker installation
-      ansible.builtin.command:
-        cmd: docker --version
-      register: docker_version
-      changed_when: false
-      failed_when: false
-
-    - name: Display Docker version
-      ansible.builtin.debug:
-        var: docker_version.stdout
-
-    - name: Check Docker containers
-      ansible.builtin.command:
-        cmd: docker ps
-      register: docker_containers
-      changed_when: false
-      failed_when: false
-
-    - name: Display Docker containers
-      ansible.builtin.debug:
-        var: docker_containers.stdout_lines

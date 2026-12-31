@@ -21,7 +21,6 @@ mkdir -p "\$d/lists/partial" "\$d/cache/archives/partial"
   echo "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian/${timestamp}/ trixie-updates main non-free-firmware"
   echo "deb https://deb.debian.org/debian-security trixie-security main non-free-firmware"
   grep -h '^deb ' /etc/apt/sources.list.d/*.list 2>/dev/null || true
-  [ ! -e /etc/apt/sources.list.d/docker.sources ] || echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable"
 } > "\$d/sources"
 printf 'Dir::State::lists "%s/lists/";\nDir::Cache "%s/cache/";\nDir::Etc::sourcelist "%s/sources";\nDir::Etc::sourceparts "/nonexistent";\nDebug::NoLocking "true";\n' "\$d" "\$d" "\$d" > "\$d/apt.conf"
 export APT_CONFIG="\$d/apt.conf"

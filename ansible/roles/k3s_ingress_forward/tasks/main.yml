@@ -33,7 +33,15 @@
     state: present
     update_cache: true
 
-# rule_num 1, ahead of Docker's and libvirt's chains: see history.md.
+# Docker set this until ADR 0035 removed it; libvirt's chains accept the VMs' own traffic.
+- name: Forward nothing that no rule accepts
+  ansible.builtin.iptables:
+    chain: FORWARD
+    policy: DROP
+  when: k3s_ingress_forward_enabled | bool
+  register: k3s_ingress_forward_policy_result
+
+# rule_num 1, ahead of libvirt's chains: see history.md.
 - name: Allow forwarded ingress traffic to reach k3s
   ansible.builtin.iptables:
     state: "{{ 'present' if (k3s_ingress_forward_enabled | bool) else 'absent' }}"
@@ -202,7 +210,8 @@
       - save
   changed_when: true
   when: >-
-    k3s_ingress_forward_accept_result is changed
+    k3s_ingress_forward_policy_result is changed
+    or k3s_ingress_forward_accept_result is changed
     or k3s_ingress_forward_accept_reconcile_result is changed
     or k3s_ingress_forward_reconcile_result is changed
     or k3s_ingress_forward_dnat_reconcile_result is changed

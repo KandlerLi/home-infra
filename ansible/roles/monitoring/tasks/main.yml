@@ -67,35 +67,6 @@
         group: root
         mode: "0755"
 
-    # Prometheus, blackbox and Loki run in k3s since ADR 0035's switch. Removed, not stopped.
-    - name: Remove retired host Prometheus, blackbox and Loki containers
-      community.docker.docker_container:
-        name: "{{ item }}"
-        state: absent
-      loop:
-        - prometheus
-        - blackbox-exporter
-        - loki
-
-    # Their data dirs (prometheus, loki) stay for a rollback until ADR 0035's last step.
-    - name: Remove retired local monitoring state
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - "{{ monitoring_config_dir }}/grafana"
-        - "{{ monitoring_data_dir }}/grafana"
-        - "{{ monitoring_data_dir }}/secrets"
-        - "{{ monitoring_config_dir }}/alertmanager.yml"
-        - "{{ monitoring_data_dir }}/alertmanager"
-        - "{{ monitoring_config_dir }}/prometheus.yml"
-        - "{{ monitoring_config_dir }}/alert_rules.yml"
-        - "{{ monitoring_config_dir }}/blackbox"
-        - "{{ monitoring_config_dir }}/loki.yml"
-        # Held the kubelet scrape token; k3s' Prometheus uses its ServiceAccount instead.
-        - "{{ monitoring_data_dir }}/prometheus-k3s"
-        - "{{ monitoring_data_dir }}/loki/rules"
-
     - name: Install ntfy topic file for the relay
       ansible.builtin.copy:
         content: "{{ monitoring_ntfy_topic }}"
@@ -300,12 +271,6 @@
         label: "{{ item.dest }}"
       register: monitoring_node_exporter_config
 
-    # It holds port 9100, which the package's first start needs.
-    - name: Remove the retired node_exporter container
-      community.docker.docker_container:
-        name: node-exporter
-        state: absent
-
     # No Recommends: they add root timers for SMART and apt metrics nobody reads.
     - name: Install node_exporter
       ansible.builtin.apt:
@@ -324,7 +289,7 @@
 
     - name: Verify node_exporter is ready on host loopback
       ansible.builtin.uri:
-        url: "http://{{ monitoring_bind_address }}:{{ monitoring_node_exporter_port }}/metrics"
+        url: "http://{{ monitoring_bind_address }}:{{ monitoring_node_exporter_port }}/"
         method: GET
         status_code: 200
       register: monitoring_node_exporter_ready
@@ -415,32 +380,6 @@
             label: "{{ item.dest }}"
           register: monitoring_alloy_config
           when: not ansible_check_mode
-
-        - name: Remove the retired Alloy container
-          community.docker.docker_container:
-            name: alloy
-            state: absent
-
-        # Carries the journal position over; without it Alloy sends the last week again.
-        - name: Take over the container's journal position
-          ansible.builtin.command:
-            argv:
-              - cp
-              - -rT
-              - "{{ monitoring_data_dir }}/alloy"
-              - /var/lib/alloy/data
-            creates: /var/lib/alloy/data/loki.source.journal.host
-            removes: "{{ monitoring_data_dir }}/alloy"
-          register: monitoring_alloy_position
-
-        - name: Hand the journal position to the package's account
-          ansible.builtin.file:
-            path: /var/lib/alloy/data
-            state: directory
-            owner: alloy
-            group: alloy
-            recurse: true
-          when: monitoring_alloy_position.changed and not ansible_check_mode
 
         - name: Ensure Alloy is enabled and running
           ansible.builtin.systemd_service:
