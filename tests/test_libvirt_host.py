@@ -3,6 +3,8 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+import yaml
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 ROLE_ROOT = PROJECT_ROOT / "ansible/roles/libvirt_host"
 
@@ -107,41 +109,24 @@ class LibvirtHostRoleTests(unittest.TestCase):
         self.assertIn("libvirt_host", k3s_playbook)
 
 
-class DefaultNetworkAutostartTests(unittest.TestCase):
-    # libvirt's default network didn't autostart after a reboot.
-    def test_checks_existence_before_acting(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+class DefaultNetworkTests(unittest.TestCase):
+    def test_removes_only_the_default_network_and_only_when_present(self) -> None:
+        tasks = yaml.safe_load((ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8"))
+        changing = {
+            tuple(t["ansible.builtin.command"]["argv"]): t["when"]
+            for t in tasks
+            if "ansible.builtin.command" in t and "when" in t
+        }
 
-        autostart_task = tasks.split(
-            "Ensure the default libvirt network autostarts", 1
-        )[1]
-        self.assertIn(
-            "'default' in libvirt_host_defined_networks.stdout_lines",
-            autostart_task,
+        self.assertEqual(
+            changing,
+            {
+                ("virsh", "net-destroy", "default"):
+                    "'default' in libvirt_host_active_networks.stdout_lines | map('trim')",
+                ("virsh", "net-undefine", "default"):
+                    "'default' in libvirt_host_defined_networks.stdout_lines | map('trim')",
+            },
         )
-
-    def test_only_acts_when_autostart_is_currently_off(self) -> None:
-        # Keeps Ansible's change reporting accurate.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        autostart_task = tasks.split(
-            "Ensure the default libvirt network autostarts", 1
-        )[1]
-        self.assertIn(
-            r"libvirt_host_default_network_info.stdout is search"
-            r"('Autostart:\s+no')",
-            autostart_task,
-        )
-
-    def test_uses_plain_virsh_not_the_buggy_module(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        autostart_task = tasks.split(
-            "Ensure the default libvirt network autostarts", 1
-        )[1]
-        self.assertIn("virsh", autostart_task)
-        self.assertIn("net-autostart", autostart_task)
-        self.assertNotIn("community.libvirt.virt_net", autostart_task)
 
 
 if __name__ == "__main__":

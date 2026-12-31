@@ -20,6 +20,11 @@ physical host:
   (`monitoring_alloy_version`) and held; Renovate bumps it. It runs as
   the package's `alloy` account, never as root, and of `/var/log` only
   sees the journal, read-only; its UI stays on loopback.
+- **smartd** (`smartmontools`, Debian's default configuration): checks
+  every disk's SMART status every 30 minutes and logs to the journal.
+  Problems (failed health check, pending or uncorrectable sectors, new
+  errors) are logged as critical, which k3s-apps'
+  `argocd/loki/smartd.yml` turns into the `DiskSmartProblem` alert.
 - **Backup freshness**: host-side backups (`monitoring_backup_markers`)
   are the mtime of a file each run only writes on success, exported by
   the `backup-freshness` timer through node_exporter's textfile

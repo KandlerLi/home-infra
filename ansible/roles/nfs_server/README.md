@@ -13,6 +13,12 @@ this repo -- NFS doesn't offer that -- so access control here is
 entirely the per-export client allowlist in `/etc/exports.d/`, enforced
 by `mountd`/`nfsd` checking the connecting IP against it.
 
+**NFSv4 only.** `/etc/nfs.conf.d/home-infra.conf` turns NFSv3 off, and
+the helpers only NFSv3 or pNFS need (`rpcbind`, `rpc-statd`,
+`nfs-blkmap`) are masked, so 2049/tcp is the only port left. The role
+doesn't restart the NFS server for this, which would stall the VMs'
+mounts; a change takes effect at the next reboot.
+
 **Shutdown order.** A drop-in gives `nfs-server.service`
 `Before=libvirt-guests.service`, so at shutdown, which runs in reverse,
 the NFS server stops only after `libvirt-guests` has shut the k3s VMs

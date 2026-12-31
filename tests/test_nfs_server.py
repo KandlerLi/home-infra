@@ -62,6 +62,14 @@ class NfsServerRoleTests(unittest.TestCase):
         self.assertIn("daemon_reload: true", reload_task)
         self.assertIn("when: nfs_server_ordering_dropin.changed", reload_task)
 
+    def test_serves_nfsv4_only_without_restarting_the_server(self) -> None:
+        # A restart stalls the VMs' mounts for the NFSv4 grace period.
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+
+        self.assertIn("vers3=n", tasks)
+        self.assertIn("masked: true", tasks)
+        self.assertNotIn("state: restarted", tasks)
+
     def test_exports_reload_only_when_the_file_actually_changed(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
 

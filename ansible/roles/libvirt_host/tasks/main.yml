@@ -53,31 +53,25 @@
 
 - name: List defined libvirt networks
   ansible.builtin.command:
-    argv:
-      - virsh
-      - net-list
-      - --all
-      - --name
+    argv: [virsh, net-list, --all, --name]
   register: libvirt_host_defined_networks
   changed_when: false
+  check_mode: false
 
-- name: Read default libvirt network autostart state
+- name: List active libvirt networks
   ansible.builtin.command:
-    argv:
-      - virsh
-      - net-info
-      - default
-  register: libvirt_host_default_network_info
+    argv: [virsh, net-list, --name]
+  register: libvirt_host_active_networks
   changed_when: false
-  when: "'default' in libvirt_host_defined_networks.stdout_lines"
+  check_mode: false
 
-# The package's default network ships with autostart off; virsh because virt_net's autostart doesn't stick.
-- name: Ensure the default libvirt network autostarts
+# The package creates it; the VMs use k3s_node's own network.
+- name: Stop the default libvirt network
   ansible.builtin.command:
-    argv:
-      - virsh
-      - net-autostart
-      - default
-  when:
-    - "'default' in libvirt_host_defined_networks.stdout_lines"
-    - libvirt_host_default_network_info.stdout is search('Autostart:\s+no')
+    argv: [virsh, net-destroy, default]
+  when: "'default' in libvirt_host_active_networks.stdout_lines | map('trim')"
+
+- name: Remove the default libvirt network
+  ansible.builtin.command:
+    argv: [virsh, net-undefine, default]
+  when: "'default' in libvirt_host_defined_networks.stdout_lines | map('trim')"
