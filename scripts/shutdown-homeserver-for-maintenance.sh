@@ -51,7 +51,7 @@ read_running_vms() {
   done <<<"$virsh_output"
 }
 
-# Reverse name order, so k3s-node-2 (runners) goes down before k3s-node-1 (server).
+# Reverse name order, so k3s-node-3 (agent) goes down before k3s-node-1 (server).
 shutdown_running_vms() {
   local vm_name
   local deadline

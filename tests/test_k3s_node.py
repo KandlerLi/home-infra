@@ -187,11 +187,11 @@ class K3sNodeTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        node2 = k3s_playbook[k3s_playbook.index("k3s_node_vm_name: k3s-node-2") :]
-        node2 = node2[: node2.index("k3s_node_inventory_group")]
-        self.assertIn("k3s_node_vm_disk_size_gb: 100", node2)
+        node3 = k3s_playbook[k3s_playbook.index("k3s_node_vm_name: k3s-node-3") :]
+        node3 = node3[: node3.index("k3s_node_inventory_group")]
+        self.assertIn("k3s_node_vm_disk_size_gb: 30", node3)
         # Changing either value resizes a live node's disk (one VM restart), so both are pinned here.
-        node1 = k3s_playbook[: k3s_playbook.index("k3s_node_vm_name: k3s-node-2")]
+        node1 = k3s_playbook[: k3s_playbook.index("k3s_node_vm_name: k3s-node-3")]
         self.assertIn("k3s_node_vm_disk_size_gb: 80", node1)
 
     def test_unparseable_memory_unit_fails_instead_of_rebooting_every_run(
@@ -217,14 +217,14 @@ class K3sNodeTests(unittest.TestCase):
         )
 
     def test_vcpus_fit_the_hosts_eight_threads(self) -> None:
-        # node-1 3 + node-2 4 vCPUs leave one of the i7-2600's 8 threads to the host (tracker #57).
+        # node-1 3 + node-3 2 vCPUs leave 3 of the i7-2600's 8 threads to the host.
         k3s_playbook = (
             PROJECT_ROOT / "ansible/playbooks/k3s.yml"
         ).read_text(encoding="utf-8")
-        node1, node2 = k3s_playbook.split("name: Provision k3s runner node", 1)
+        node1, node3 = k3s_playbook.split("name: Provision k3s Minecraft node", 1)
 
         self.assertIn("k3s_node_vm_vcpus: 3", node1)
-        self.assertIn("k3s_node_vm_vcpus: 4", node2.split("\n- name:", 1)[0])
+        self.assertIn("k3s_node_vm_vcpus: 2", node3.split("\n- name:", 1)[0])
 
     def test_disk_creation_never_overwrites_an_existing_disk(self) -> None:
         tasks = (ROLE_ROOT / "tasks/provision_vm.yml").read_text(encoding="utf-8")
@@ -545,8 +545,8 @@ class K3sNodeTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-        self.assertIn("k3s_node_inventory_group: k3s_agent_nodes", playbook)
-        self.assertIn("hosts: k3s_agent_nodes", playbook)
+        self.assertIn("k3s_node_inventory_group: k3s_minecraft_nodes", playbook)
+        self.assertIn("hosts: k3s_minecraft_nodes", playbook)
         self.assertIn(
             'groups:\n      - "{{ k3s_node_inventory_group }}"', tasks
         )
@@ -573,13 +573,13 @@ class K3sNodeTests(unittest.TestCase):
             PROJECT_ROOT / "ansible/playbooks/k3s.yml"
         ).read_text(encoding="utf-8")
 
-        self.assertIn("k3s_node_vm_name: k3s-node-2", playbook)
+        self.assertIn("k3s_node_vm_name: k3s-node-3", playbook)
         self.assertIn(
-            "k3s_node_vm_disk_path: /var/lib/libvirt/k3s/k3s-node-2.qcow2",
+            "k3s_node_vm_disk_path: /var/lib/libvirt/k3s/k3s-node-3.qcow2",
             playbook,
         )
-        self.assertIn("k3s_node_vm_ip: 192.168.101.11", playbook)
-        self.assertIn('k3s_node_vm_mac: "52:54:00:00:00:21"', playbook)
+        self.assertIn("k3s_node_vm_ip: 192.168.101.12", playbook)
+        self.assertIn('k3s_node_vm_mac: "52:54:00:00:00:22"', playbook)
         # Same network and trust boundary as node-1, by choice.
         self.assertNotIn("192.168.100.", playbook)
 

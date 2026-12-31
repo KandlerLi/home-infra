@@ -45,7 +45,7 @@ class UnattendedUpgradesRoleTests(unittest.TestCase):
         k3s = (playbooks / "k3s.yml").read_text(encoding="utf-8")
 
         self.assertIn("- unattended_upgrades", site)
-        self.assertIn("hosts: k3s_nodes:k3s_agent_nodes", k3s)
+        self.assertIn("hosts: k3s_nodes:k3s_minecraft_nodes", k3s)
         self.assertIn("role: unattended_upgrades", k3s)
 
 

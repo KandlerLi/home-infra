@@ -56,7 +56,7 @@ class DebianSnapshotRoleTests(unittest.TestCase):
         k3s = (playbooks / "k3s.yml").read_text(encoding="utf-8")
 
         self.assertLess(site.index("- debian_snapshot\n"), site.index("- unattended_upgrades\n"))
-        play = k3s.split("hosts: k3s_nodes:k3s_agent_nodes:k3s_minecraft_nodes", 1)[1].split(
+        play = k3s.split("hosts: k3s_nodes:k3s_minecraft_nodes", 1)[1].split(
             "\n- name:", 1
         )[0]
         self.assertLess(

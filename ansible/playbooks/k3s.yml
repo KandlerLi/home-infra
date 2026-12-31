@@ -1,6 +1,61 @@
 ---
 # Not imported into site.yml on purpose: run explicitly via scripts/roll-out-k3s.sh.
 
+# One-time removal of the retired runner node, dropped after the rollout.
+- name: Remove the k3s-node-2 virtual machine
+  hosts: home_servers
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: List defined virtual machines
+      community.libvirt.virt:
+        command: list_vms
+      register: retired_node_vms
+      changed_when: false
+
+    - name: Stop k3s-node-2
+      ansible.builtin.command: virsh destroy k3s-node-2
+      register: retired_node_stop
+      changed_when: retired_node_stop.rc == 0
+      failed_when: retired_node_stop.rc != 0 and 'domain is not running' not in retired_node_stop.stderr
+      when: "'k3s-node-2' in retired_node_vms.list_vms"
+
+    - name: Undefine k3s-node-2
+      ansible.builtin.command: virsh undefine k3s-node-2
+      changed_when: true
+      when: "'k3s-node-2' in retired_node_vms.list_vms"
+
+    - name: Delete its disk, seed image and cloud-init files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /var/lib/libvirt/k3s/k3s-node-2.qcow2
+        - /var/lib/libvirt/k3s/k3s-node-2-cloud-init.iso
+        - /var/lib/libvirt/cloud-init/k3s-node-2
+
+    - name: Read the k3s network definition
+      community.libvirt.virt_net:
+        name: k3s_network
+        command: get_xml
+      register: retired_node_network
+      changed_when: false
+
+    - name: Drop its DHCP reservation
+      ansible.builtin.command:
+        argv:
+          - virsh
+          - net-update
+          - k3s_network
+          - delete
+          - ip-dhcp-host
+          - <host mac='52:54:00:00:00:21' name='k3s-node-2' ip='192.168.101.11'/>
+          - --live
+          - --config
+      changed_when: true
+      when: "'52:54:00:00:00:21' in retired_node_network.get_xml"
+
 - name: Provision k3s learning node
   hosts: home_servers
   become: true
@@ -9,7 +64,7 @@
   roles:
     - role: libvirt_host
     - role: k3s_node
-      # node-1 runs everything except the CI runners and needed the CPU headroom.
+      # node-1 runs everything except Minecraft and needed the CPU headroom.
       k3s_node_vm_vcpus: 3
       # Paperless-ngx OCR peaks (ADR 0023) plus Prometheus/Loki/blackbox from the host (ADR 0035).
       k3s_node_vm_memory_mb: 12288
@@ -20,28 +75,6 @@
       k3s_node_vm_storage_dir: /var/lib/libvirt/k3s
       k3s_node_vm_disk_path: /var/lib/libvirt/k3s/k3s-node-1.qcow2
 
-# Runner node: tainted for CI, in k3s_agent_nodes so the server-unit play below skips it.
-- name: Provision k3s runner node
-  hosts: home_servers
-  become: true
-  gather_facts: true
-
-  roles:
-    - role: k3s_node
-      k3s_node_vm_name: k3s-node-2
-      # Four runner Pods at 900m CPU each (tracker #57); 3 + 4 vCPUs leave one of the i7-2600's 8 threads to the host.
-      k3s_node_vm_vcpus: 4
-      k3s_node_vm_memory_mb: 8192
-      # The runner caches outgrew 40 GiB; the qcow2 is sparse.
-      k3s_node_vm_disk_size_gb: 100
-      k3s_node_storage_mount: /
-      k3s_node_vm_storage_dir: /var/lib/libvirt/k3s
-      k3s_node_vm_disk_path: /var/lib/libvirt/k3s/k3s-node-2.qcow2
-      k3s_node_vm_ip: 192.168.101.11
-      k3s_node_vm_mac: "52:54:00:00:00:21"
-      k3s_node_ssh_host_key_alias: k3s-node-2-via-homeserver
-      k3s_node_inventory_group: k3s_agent_nodes
-
 # Minecraft node (ADR 0036): tainted so only the public game server runs here, off node-1's kernel.
 - name: Provision k3s Minecraft node
   hosts: home_servers
@@ -51,7 +84,7 @@
   roles:
     - role: k3s_node
       k3s_node_vm_name: k3s-node-3
-      # Minecraft's 4 GiB limit plus the k3s agent; 3 + 4 + 2 vCPUs slightly overcommit the 8 threads.
+      # Minecraft's 4 GiB limit plus the k3s agent; 3 + 2 vCPUs leave 3 of the 8 threads to the host.
       k3s_node_vm_vcpus: 2
       k3s_node_vm_memory_mb: 6144
       k3s_node_vm_disk_size_gb: 30
@@ -79,6 +112,18 @@
         - { path: /var/lib/k3s-apps-data/paperless-postgres, owner: 70, group: 70, mode: "0700" }
         - { path: /var/lib/k3s-apps-data/nextcloud-html, owner: 33, group: 33, mode: "0750" }
         - { path: /var/lib/k3s-apps-data/nextcloud-postgres, owner: 70, group: 70, mode: "0700" }
+
+# One-time, like the play at the top; the VM is off by now, so it can't register again.
+- name: Remove k3s-node-2 from the cluster
+  hosts: k3s_nodes
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Delete the node object
+      ansible.builtin.command: k3s kubectl delete node k3s-node-2 --ignore-not-found
+      register: retired_node_object
+      changed_when: "'deleted' in retired_node_object.stdout"
 
 # Read off node-1 into a hostvar, never written to disk.
 - name: Retrieve k3s cluster join token
@@ -115,21 +160,6 @@
              if k3s_node_agent_token_stat.stat.exists else 'written-by-the-first-apply' }}
       no_log: true
 
-- name: Install k3s on the runner node
-  hosts: k3s_agent_nodes
-  become: true
-  gather_facts: true
-
-  roles:
-    - role: k3s_node
-      k3s_node_role_mode: configure_guest
-      k3s_node_join_mode: agent
-      # A literal: role defaults aren't reliably visible via hostvars across plays.
-      k3s_node_join_server_url: "https://192.168.101.10:6443"
-      k3s_node_join_token: "{{ hostvars['k3s-node-1'].k3s_node_join_token }}"
-      k3s_node_agent_node_taint: "ci=github-runner:NoSchedule"
-      k3s_node_agent_node_label: "role=github-runner"
-
 - name: Install k3s on the Minecraft node
   hosts: k3s_minecraft_nodes
   become: true
@@ -149,7 +179,7 @@
 
 # The VMs exist as hosts only after the provision plays above added them.
 - name: Debian packages on the k3s nodes
-  hosts: k3s_nodes:k3s_agent_nodes:k3s_minecraft_nodes
+  hosts: k3s_nodes:k3s_minecraft_nodes
   become: true
   gather_facts: true
 
