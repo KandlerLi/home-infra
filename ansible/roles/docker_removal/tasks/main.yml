@@ -1,0 +1,74 @@
+---
+- name: Check whether Docker is still installed
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: docker_removal_cli
+
+- name: Remove Docker's packages
+  when: docker_removal_cli.stat.exists
+  block:
+    - name: List what Docker still holds
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - docker ps --all --quiet
+        - docker volume ls --quiet
+      register: docker_removal_contents
+      changed_when: false
+      check_mode: false
+
+    - name: Stop if a container or volume is left
+      ansible.builtin.assert:
+        that: docker_removal_contents.results | map(attribute='stdout') | join('') | length == 0
+        fail_msg: Docker still has containers or volumes; this role would delete them.
+        quiet: true
+
+    - name: Purge the packages
+      ansible.builtin.apt:
+        name: "{{ docker_removal_packages }}"
+        state: absent
+        purge: true
+        allow_change_held_packages: true
+
+- name: Remove Docker's files and the old monitoring containers' data
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ docker_removal_paths }}"
+  register: docker_removal_files
+
+- name: Reload systemd without Docker's drop-in
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: docker_removal_files is changed
+
+- name: Remove the accounts of the old monitoring containers
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+  loop: "{{ docker_removal_users }}"
+
+- name: Remove the docker group
+  ansible.builtin.group:
+    name: docker
+    state: absent
+
+# iptables-persistent saved Docker's rules too, so they would return at every boot. Each restore is atomic.
+- name: Remove Docker's firewall rules, live and saved
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      docker='DOCKER|docker0|br-[0-9a-f]{12}'
+      for tool in iptables ip6tables; do
+        rules=$("$tool-save")
+        if grep -qE "$docker" <<<"$rules"; then
+          grep -vE "$docker" <<<"$rules" | "$tool-restore"
+          echo "cleaned $tool"
+        fi
+      done
+      if grep -qsE "$docker" /etc/iptables/rules.v4 /etc/iptables/rules.v6; then
+        netfilter-persistent save
+        echo "cleaned saved rules"
+      fi
+    executable: /bin/bash
+  register: docker_removal_firewall
+  changed_when: "'cleaned' in docker_removal_firewall.stdout"

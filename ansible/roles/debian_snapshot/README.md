@@ -11,13 +11,13 @@ and Git says which one that is. HI-106.
   waiting for a timestamp bump.
 - The role writes `/etc/apt/sources.list.d/debian.sources` and removes
   `/etc/apt/sources.list` (the installer's, which points at the live
-  archive). Third-party sources (Docker, speedtest) are not touched.
+  archive). Third-party sources (Grafana, speedtest) are not touched.
 - Every run does `apt full-upgrade` to the snapshot's versions, so a
   rollout after a timestamp bump installs the new point release.
   Nothing reboots: kernel and libc updates take effect at the next
   deliberate reboot. Package maintainer scripts still restart their own
   services (e.g. `sshd`, `libvirtd`), as a manual `apt upgrade` would.
-- Held packages (the Docker packages, `docker` role) stay where they are.
+- Held packages (Alloy, `monitoring` role) stay where they are.
 - `Check-Valid-Until: no`: `trixie-updates`' Release file expires after a
   week, and a snapshot is by definition older than that.
 

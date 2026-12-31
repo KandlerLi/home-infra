@@ -104,15 +104,6 @@ class NfsServerRoleTests(unittest.TestCase):
             rendered,
         )
 
-    def test_role_runs_before_docker(self) -> None:
-        site_yml = (
-            PROJECT_ROOT / "ansible/playbooks/site.yml"
-        ).read_text(encoding="utf-8")
-
-        nfs_server_index = site_yml.index("- nfs_server")
-        docker_index = site_yml.index("- docker")
-        self.assertLess(nfs_server_index, docker_index)
-
     def test_group_vars_export_only_named_directories(
         self,
     ) -> None:

@@ -1,9 +1,4 @@
 ---
-# The FRITZ!Box, so containers restored at boot never start without DNS: see the docker role's README.
-docker_daemon_config:
-  dns:
-    - 192.168.178.1
-
 k3s_ingress_forward_enabled: true
 
 # Exports for k3s workloads, one node each: node-1 (192.168.101.10), Minecraft's on node-3 (.12); nothing else under /mnt/black-hdd.

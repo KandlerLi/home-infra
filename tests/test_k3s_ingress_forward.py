@@ -148,7 +148,7 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
         self.assertIn('loop: "{{ k3s_ingress_forward_retired_rules }}"', tasks)
         self.assertIn("k3s_ingress_forward_retired_dnat_result is changed", tasks)
 
-    def test_forward_accept_rule_is_inserted_ahead_of_docker_and_libvirt(
+    def test_forward_accept_rule_is_inserted_ahead_of_libvirt(
         self,
     ) -> None:
         # libvirt's chain rejects new inbound connections, so the accept rule goes first.
@@ -160,6 +160,12 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
         self.assertIn("action: insert", accept_task)
         self.assertIn("rule_num: 1", accept_task)
         self.assertIn("chain: FORWARD", accept_task)
+
+    def test_forward_policy_is_drop_and_persisted(self) -> None:
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+
+        self.assertIn("    chain: FORWARD\n    policy: DROP\n", tasks)
+        self.assertIn("k3s_ingress_forward_policy_result is changed", tasks)
 
     def test_pre_fix_dnat_rule_shape_is_explicitly_reconciled(self) -> None:
         # Re-applying the fixed rule would add it next to the old one, so the old shape is removed explicitly.

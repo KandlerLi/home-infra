@@ -31,7 +31,3 @@ storage_luks_volumes:
     uuid: "{{ black_hdd_luks_uuid }}"
   - name: red_hdd
     uuid: "{{ red_hdd_luks_uuid }}"
-
-# Not nfs-server: systemd's nfs generator already ties it to every exported path.
-storage_hdd_dependent_services:
-  - docker.service
