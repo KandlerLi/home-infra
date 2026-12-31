@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -241,6 +242,23 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
 
         self.assertEqual(tasks.count("- netfilter-persistent"), 1)
         self.assertNotIn("Force-persist once", tasks)
+
+    def test_only_libvirts_own_rules_are_dropped_from_the_saved_file(self) -> None:
+        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        drop_task = tasks.split("Persist iptables rules across reboots", 1)[1]
+        pattern = re.search(r"regexp: '(.+)'", drop_task).group(1)
+
+        for line in (
+            "-A LIBVIRT_FWI -o virbr11 -j REJECT",
+            "[3:180] -A LIBVIRT_PRT -s 192.168.101.0/24 -j MASQUERADE",
+        ):
+            self.assertRegex(line, pattern)
+        for line in (
+            ":LIBVIRT_FWI - [0:0]",
+            "-A FORWARD -j LIBVIRT_FWI",
+            "-A FORWARD -d 192.168.101.10/32 -p tcp -j ACCEPT",
+        ):
+            self.assertNotRegex(line, pattern)
 
     def test_runs_against_the_homeserver_not_inside_a_k3s_vm(self) -> None:
         playbook = (
