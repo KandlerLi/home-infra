@@ -25,40 +25,12 @@ monitoring_alloy_journal_max_age: 168h
 # k3s' loki-svc, the only value that passes validation.
 monitoring_alloy_loki_address: 192.168.101.10:3100
 
-# Dual-channel alerting (ntfy and email), so one broken channel never means silence. See ADR 0019.
-
-# The topic name is the only secret on public ntfy.sh; set via Secrets Manager.
-monitoring_ntfy_url: https://ntfy.sh
-monitoring_ntfy_topic: ""
-
-# Translates Alertmanager webhooks into ntfy's format, which neither side does itself. See ADR 0019.
-monitoring_ntfy_relay_port: 9096
-monitoring_ntfy_relay_service_user: monitoring-ntfy-relay
-monitoring_ntfy_relay_install_dir: /usr/local/lib/monitoring/ntfy-relay
-
-# Additional listener for the k3s-native Alertmanager; only 192.168.101.1 passes validation.
-monitoring_ntfy_relay_k3s_bind_address: ""
-
-# GitHub's view of the self-hosted runners; needs a read-only PAT from Secrets Manager.
-monitoring_github_runner_exporter_enabled: false
-monitoring_github_runner_exporter_token: ""
-monitoring_github_runner_exporter_owner: KandlerLi
-# Generated into group_vars by scripts/sync_github_runner_repositories.py.
-monitoring_github_runner_exporter_repositories: []
-monitoring_github_runner_exporter_port: 9097
-# 8 repos x 2 calls per poll stays far below the API's 5000 requests per hour.
-monitoring_github_runner_exporter_poll_seconds: 60
-monitoring_github_runner_exporter_service_user: monitoring-github-runner-exporter
-monitoring_github_runner_exporter_install_dir: /usr/local/lib/monitoring/github-runner-exporter
-# Additional listener for k3s' Prometheus (ADR 0035); only 192.168.101.1 passes validation.
-monitoring_github_runner_exporter_k3s_bind_address: ""
-
 # Backup freshness: each marker file is only written on success. See backup-freshness.sh.j2.
 monitoring_backup_markers:
   # The nextcloud_storage role's restic unit touches it after backup, forget and check.
   - name: nextcloud-restic
     path: /var/lib/nextcloud-restic/last-success
-  # The newest world tarball from k3s-apps' Minecraft backup sidecar (minecraft_backup role).
+  # The newest world tarball from k3s-apps' Minecraft backup sidecar.
   - name: minecraft-backup
     path: /mnt/red-hdd/minecraft-backup/*.tar.gz
 monitoring_backup_textfile_dir: "{{ monitoring_data_dir }}/node-exporter-textfile"

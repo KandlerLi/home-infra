@@ -48,16 +48,3 @@ k3s_ingress_forward_rules:
     target_port: 31933
     protocol: tcp
     target_ip: 192.168.101.12
-
-# Rules removed from the list above, deleted actively: the role only touches listed rules, so a stale DNAT would keep matching first.
-k3s_ingress_forward_retired_rules:
-  # Minecraft on k3s-node-1's servicelb, before its own node.
-  - public_port: 25565
-    target_port: 25565
-    protocol: tcp
-  - public_port: 19132
-    target_port: 19132
-    protocol: udp
-  - public_port: 19132
-    target_port: 19132
-    protocol: tcp

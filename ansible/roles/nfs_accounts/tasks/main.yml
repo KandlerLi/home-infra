@@ -1,0 +1,31 @@
+---
+- name: Create the groups
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.gid }}"
+    system: true
+  loop: "{{ nfs_accounts }}"
+  loop_control: &label
+    label: "{{ item.name }}"
+
+- name: Create the service accounts
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.uid }}"
+    group: "{{ item.name }}"
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+  loop: "{{ nfs_accounts }}"
+  loop_control: *label
+
+- name: Create their directories
+  ansible.builtin.file:
+    path: "{{ item.1.path }}"
+    state: directory
+    owner: "{{ item.0.name }}"
+    group: "{{ item.0.name }}"
+    mode: "{{ item.1.mode | default('0700') }}"
+  loop: "{{ nfs_accounts | subelements('dirs') }}"
+  loop_control:
+    label: "{{ item.1.path }}"

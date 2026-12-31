@@ -25,28 +25,6 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertIn("monitoring_enabled: false", defaults)
         self.assertIn("monitoring_bind_address: 127.0.0.1", defaults)
 
-    def test_secrets_are_required_not_left_default(self) -> None:
-        # Empty defaults that must be set via Secrets Manager before the first deploy.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn('monitoring_ntfy_topic: ""', defaults)
-        self.assertIn("monitoring_ntfy_topic | trim | length >= 20", tasks)
-
-    def test_ses_credentials_are_not_read_on_the_host(self) -> None:
-        # Only k3s sends email; the host has no use for the SES password.
-        site = (PROJECT_ROOT / "ansible/playbooks/site.yml").read_text(encoding="utf-8")
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        self.assertNotIn("monitoring_ses_smtp", site)
-        self.assertNotIn("monitoring_ses_smtp", defaults)
-
-    def test_agents_run_without_containers(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertNotIn("docker_image", tasks)
-        self.assertNotIn("docker_container", tasks)
-
     def test_node_exporter_never_listens_on_every_interface(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         # The package starts the service itself, so its arguments have to be there first.
@@ -119,52 +97,17 @@ class MonitoringRoleTests(unittest.TestCase):
             'url = "http://192.168.101.10:3100/loki/api/v1/push"', rendered
         )
 
-    def test_ntfy_relay_k3s_bind_address_defaults_to_disabled(self) -> None:
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn('monitoring_ntfy_relay_k3s_bind_address: ""', defaults)
-
-    def test_ntfy_relay_k3s_bind_address_is_additive_and_allowlisted(self) -> None:
-        # Additive, like the Prometheus k3s listener.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        rendered = render("ntfy-relay.service.j2")
-
-        self.assertIn(
-            'monitoring_ntfy_relay_k3s_bind_address | length == 0\n'
-            '            or monitoring_ntfy_relay_k3s_bind_address == "192.168.101.1"',
-            tasks,
-        )
-        self.assertNotIn("LISTEN_HOST_K3S", rendered)
-
-    def test_ntfy_relay_k3s_bind_address_is_rendered_when_set(self) -> None:
-        rendered = render(
-            "ntfy-relay.service.j2",
-            monitoring_ntfy_relay_k3s_bind_address="192.168.101.1",
-        )
-
-        self.assertIn('Environment="LISTEN_HOST_K3S=192.168.101.1"', rendered)
-
-
     def test_adr_0035_k3s_listeners_default_off_and_allowlisted(self) -> None:
         # ADR 0035: additive listeners only on the k3s network.
         defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         for var in (
             "monitoring_node_exporter_k3s_bind_address",
-            "monitoring_github_runner_exporter_k3s_bind_address",
         ):
             self.assertIn(f'{var}: ""', defaults)
             self.assertIn(
                 f'{var} | length == 0\n            or {var} == "192.168.101.1"', tasks
             )
-
-    def test_runner_exporter_k3s_listener_rendered_only_when_set(self) -> None:
-        self.assertNotIn("LISTEN_HOST_K3S", render("github-runner-exporter.service.j2"))
-        rendered = render(
-            "github-runner-exporter.service.j2",
-            monitoring_github_runner_exporter_k3s_bind_address="192.168.101.1",
-        )
-        self.assertIn('Environment="LISTEN_HOST_K3S=192.168.101.1"', rendered)
 
     def test_backup_freshness_writes_atomically_into_the_textfile_dir(self) -> None:
         script = render(
@@ -187,113 +130,6 @@ class MonitoringRoleTests(unittest.TestCase):
         self.assertIn("ReadWritePaths=/var/lib/monitoring/node-exporter-textfile", unit)
         self.assertIn("PrivateNetwork=true", unit)
 
-class GrafanaK3sMigrationTests(unittest.TestCase):
-    def test_no_container_image_or_verify_tasks_remain(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertNotIn("Ensure Grafana container is running", tasks)
-        self.assertNotIn("Verify Grafana is ready on host loopback", tasks)
-        self.assertNotIn("Install Grafana", tasks)
-        self.assertNotIn("monitoring_grafana_image", tasks)
-        self.assertNotIn("monitoring_grafana_container_user", tasks)
-
-    def test_dead_defaults_and_templates_are_gone(self) -> None:
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        # An actual assignment, not prose explaining the removal.
-        for dead_default in (
-            "monitoring_grafana_container_name",
-            "monitoring_grafana_image_name",
-            "monitoring_grafana_port",
-            "monitoring_grafana_memory_limit",
-            "monitoring_grafana_admin_password",
-            "monitoring_grafana_admin_user",
-            "monitoring_grafana_container_user",
-        ):
-            with self.subTest(default=dead_default):
-                self.assertNotIn(f"{dead_default}:", defaults)
-
-        for dead_template in (
-            "grafana_datasources.yml.j2",
-            "grafana_dashboards_provider.yml.j2",
-        ):
-            with self.subTest(template=dead_template):
-                self.assertFalse((ROLE_ROOT / "templates" / dead_template).exists())
-
-
-class AlertmanagerK3sMigrationTests(unittest.TestCase):
-    def test_no_container_image_or_config_tasks_remain(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertNotIn("Ensure Alertmanager container is running", tasks)
-        self.assertNotIn("Install Alertmanager configuration", tasks)
-        self.assertNotIn("monitoring_alertmanager_image", tasks)
-        self.assertNotIn("monitoring_alertmanager_container_user", tasks)
-
-    def test_dead_defaults_and_template_are_gone(self) -> None:
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        for dead_default in (
-            "monitoring_alertmanager_container_name",
-            "monitoring_alertmanager_image_name",
-            "monitoring_alertmanager_port",
-            "monitoring_alertmanager_memory_limit",
-            "monitoring_alertmanager_container_user",
-        ):
-            with self.subTest(default=dead_default):
-                self.assertNotIn(f"{dead_default}:", defaults)
-
-        self.assertFalse(
-            (ROLE_ROOT / "templates" / "alertmanager.yml.j2").exists()
-        )
-
-
-class PrometheusLokiK3sMigrationTests(unittest.TestCase):
-    def test_no_container_image_or_config_tasks_remain(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        for gone in (
-            "Ensure Prometheus container is running",
-            "Ensure blackbox_exporter container is running",
-            "Ensure Loki container is running",
-            "monitoring_prometheus_image",
-            "monitoring_blackbox_image",
-            "monitoring_loki_image",
-            "monitoring_k3s_kubelet_token",
-        ):
-            with self.subTest(gone=gone):
-                self.assertNotIn(gone, tasks)
-
-    def test_dead_defaults_templates_and_files_are_gone(self) -> None:
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        for dead_default in (
-            "monitoring_prometheus_container_name",
-            "monitoring_prometheus_retention_time",
-            "monitoring_prometheus_k3s_bind_address",
-            "monitoring_blackbox_container_name",
-            "monitoring_probe_targets",
-            "monitoring_loki_container_name",
-            "monitoring_loki_bind_address",
-            "monitoring_alloy_k3s_loki_address",
-            "monitoring_alertmanager_upstream",
-            "monitoring_blocky_upstream",
-            "monitoring_k3s_kubelet_token",
-        ):
-            with self.subTest(default=dead_default):
-                self.assertNotIn(f"{dead_default}:", defaults)
-
-        for dead in (
-            "templates/prometheus.yml.j2",
-            "templates/alert_rules.yml.j2",
-            "templates/blackbox.yml.j2",
-            "templates/loki.yml.j2",
-            "files/loki-rules",
-            "files/k3s-server-ca.crt",
-        ):
-            with self.subTest(path=dead):
-                self.assertFalse((ROLE_ROOT / dead).exists())
-
     def test_alloy_target_is_locked_to_k3s_loki(self) -> None:
         defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
@@ -302,99 +138,6 @@ class PrometheusLokiK3sMigrationTests(unittest.TestCase):
         self.assertIn(
             'monitoring_alloy_loki_address == "192.168.101.10:3100"', tasks
         )
-
-
-class BlockyK3sMigrationTests(unittest.TestCase):
-    def test_blocky_role_is_gone_entirely(self) -> None:
-        self.assertFalse((PROJECT_ROOT / "ansible/roles/blocky").exists())
-
-        site = (PROJECT_ROOT / "ansible/playbooks/site.yml").read_text(
-            encoding="utf-8"
-        )
-        # Exact line: "- blocky_ipv6_relay" also contains "- blocky".
-        self.assertNotIn("\n    - blocky\n", site)
-
-    def test_dead_postgres_cross_role_vars_are_gone(self) -> None:
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        for dead_default in (
-            "monitoring_blocky_postgres_port",
-            "monitoring_blocky_postgres_database",
-            "monitoring_blocky_postgres_user",
-            "monitoring_blocky_postgres_password",
-        ):
-            with self.subTest(default=dead_default):
-                self.assertNotIn(f"{dead_default}:", defaults)
-
-
-class NtfyRelayServiceTests(unittest.TestCase):
-    def test_defaults_are_loopback_only_and_do_not_reuse_grafanas_secrets_dir(self) -> None:
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn("monitoring_ntfy_relay_port: 9096", defaults)
-        self.assertIn(
-            "monitoring_ntfy_relay_service_user: monitoring-ntfy-relay", defaults
-        )
-
-    def test_relay_gets_its_own_directory_not_grafanas_shared_secrets_dir(self) -> None:
-        # The relay keeps its own directory, independent of any other service.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn("monitoring_data_dir }}/ntfy-relay/ntfy_topic", tasks)
-        self.assertIn("monitoring_ntfy_relay_service_user }}\"\n        group:", tasks)
-
-    def test_systemd_unit_is_hardened_and_allows_outbound_https(self) -> None:
-        rendered = render("ntfy-relay.service.j2")
-
-        self.assertIn("NoNewPrivileges=true", rendered)
-        self.assertIn("ProtectSystem=strict", rendered)
-        self.assertIn("CapabilityBoundingSet=\n", rendered)
-        self.assertIn("RestrictAddressFamilies=AF_INET AF_INET6", rendered)
-        # Not loopback-restricted: it calls ntfy.sh, which has no fixed IP. Check the directive, not prose.
-        self.assertNotIn("IPAddressAllow=", rendered)
-        self.assertIn("ExecStart=/usr/bin/python3", rendered)
-        self.assertIn("ntfy_relay.py", rendered)
-
-    def test_relay_is_health_checked(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn("Verify ntfy relay is ready on host loopback", tasks)
-        self.assertIn("/healthz", tasks)
-
-
-class GithubRunnerExporterRoleTests(unittest.TestCase):
-    def test_unit_is_hardened_and_reads_the_token_from_a_file(self) -> None:
-        unit = render(
-            "github-runner-exporter.service.j2",
-            monitoring_github_runner_exporter_repositories=["dyndns", "website"],
-        )
-
-        self.assertIn('Environment="GITHUB_REPOSITORIES=dyndns,website"', unit)
-        self.assertIn("GITHUB_TOKEN_FILE=/var/lib/monitoring/github-runner-exporter/token", unit)
-        self.assertIn("User=monitoring-github-runner-exporter", unit)
-        self.assertIn("ProtectSystem=strict", unit)
-        self.assertIn("CapabilityBoundingSet=\n", unit)
-
-    def test_token_is_required_and_written_owner_only(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        defaults = (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-
-        self.assertIn('monitoring_github_runner_exporter_token: ""', defaults)
-        self.assertIn("monitoring_github_runner_exporter_token | trim | length > 0", tasks)
-        token_task = tasks[tasks.index("- name: Install GitHub runner exporter token") :]
-        token_task = token_task[: token_task.index("- name:", 10)]
-        self.assertIn('mode: "0400"', token_task)
-        self.assertIn("no_log: true", token_task)
-
-
-class StalwartBackupTests(unittest.TestCase):
-    def test_role_pins_the_ids_the_cronjob_runs_as(self) -> None:
-        defaults = yaml.safe_load(
-            (PROJECT_ROOT / "ansible/roles/stalwart_backup/defaults/main.yml").read_text()
-        )
-
-        self.assertEqual((defaults["stalwart_backup_uid"], defaults["stalwart_backup_gid"]), (982, 977))
-        self.assertFalse(defaults["stalwart_backup_enabled"])
 
 
 if __name__ == "__main__":

@@ -25,9 +25,8 @@ has an IPv4 address inside the k3s VM's isolated network.
   queries and forwards them to Blocky's existing IPv4 address over a
   fresh IPv4 connection sidesteps all of that -- no new libvirt
   network, no VM changes, no `k3s_ingress_forward` changes.
-- **stdlib-only Python, systemd unit, no Docker container** -- the
-  same idiom `monitoring`'s own `ntfy_relay.py` already uses for small, standalone bridging
-  logic. Two independent listeners (UDP and TCP, both DNS's own
+- **stdlib-only Python, systemd unit, no Docker container** -- small,
+  standalone bridging logic. Two independent listeners (UDP and TCP, both DNS's own
   requirement -- DNS falls back to TCP for responses too large for a
   single UDP datagram), both bound to `::` with `IPV6_V6ONLY` set
   explicitly (Linux's dual-stack default would otherwise let this
@@ -38,9 +37,8 @@ has an IPv4 address inside the k3s VM's isolated network.
   the systemd-native equivalent of the now-deleted Docker `blocky`
   role's own `cap_drop: ALL` + `capabilities: [NET_BIND_SERVICE]`
   shape for the same problem (binding port 53 as a non-root user).
-  Every other hardening directive `ntfy-relay.service.j2` already
-  established (`ProtectSystem=strict`, `RestrictNamespaces`,
-  `MemoryDenyWriteExecute`, etc.) applies here unchanged.
+  The usual hardening directives (`ProtectSystem=strict`, `RestrictNamespaces`,
+  `MemoryDenyWriteExecute`, etc.) apply too.
 - **`blocky_ipv6_relay_lan_prefix` is not optional hardening, it's the
   actual access boundary.** This service listens on `::` -- reachable
   from wherever the homeserver's own firewall lets it be reached from.

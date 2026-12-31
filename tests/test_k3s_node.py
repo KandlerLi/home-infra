@@ -60,38 +60,6 @@ class K3sNodeTests(unittest.TestCase):
         acl = tasks.split("- name: Allow libvirt to traverse the HDD mount", 1)[1].split("\n- name:", 1)[0]
         self.assertIn('when: k3s_node_storage_mount != "/"', acl)
 
-    def test_disk_move_is_opt_in_copies_sparse_and_keeps_the_previous_disk(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/provision_vm.yml").read_text(encoding="utf-8")
-        defaults = yaml.safe_load((ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8"))
-        move = tasks.split("- name: Move the k3s node disk to its new path", 1)[1].split("\n- name: Check k3s node disk", 1)[0]
-
-        self.assertEqual(defaults["k3s_node_vm_previous_disk_path"], "")
-        self.assertIn("k3s_node_vm_previous_disk_path | length > 0", move)
-        self.assertIn("k3s_node_vm_previous_disk_path in k3s_node_premove_vm_xml.get_xml", move)
-        self.assertIn("--sparse=always", move)
-        self.assertIn('creates: "{{ k3s_node_vm_disk_path }}"', move)
-        # Never deletes or moves the previous disk.
-        self.assertNotIn("state: absent", move)
-        # Only the .partial copy is ever renamed, never the previous disk.
-        self.assertIn('- "{{ k3s_node_vm_disk_path }}.partial"', move)
-        self.assertNotIn('- mv\n          - "{{ k3s_node_vm_previous_disk_path }}"', move)
-        # Shutdown is confirmed before copying.
-        self.assertLess(move.index("Wait for the k3s node VM to stop"), move.index("Copy the k3s node disk"))
-        # It runs before the disk/domain consistency check, which then sees the new path.
-        self.assertLess(
-            tasks.index("Move the k3s node disk to its new path"),
-            tasks.index("Validate VM and disk recovery state"),
-        )
-        # The long copy is polled instead of holding one SSH channel open.
-        copy = move.split("- name: Copy the k3s node disk to its new path", 1)[1].split("\n    - name:", 1)[0]
-        self.assertIn("async:", copy)
-        self.assertIn("poll:", copy)
-        # A dry run stops at the move instead of failing on the not-yet-copied disk.
-        end = move.split("- name: End the dry run for this node at the pending disk move", 1)[1]
-        self.assertIn("ansible.builtin.meta: end_role", end)
-        self.assertIn("when: ansible_check_mode and k3s_node_vm_move_pending | bool", end)
-        self.assertLess(move.index("Redefine the k3s node VM with its new disk path"), move.index("End the dry run"))
-
     def test_disk_existence_check_skips_hashing_the_whole_qcow2_file(
         self,
     ) -> None:
@@ -790,13 +758,6 @@ class K3sNodeTests(unittest.TestCase):
         )[1].split("- name:", 1)[0]
         self.assertIn('group: "{{ k3s_node_libvirt_group }}"', storage_dir)
 
-    def test_ran_one_time_logind_cleanup_is_gone(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/configure_guest.yml").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertNotIn("logind.conf.d/kubelet-graceful-shutdown.conf", tasks)
-
     def test_non_root_host_path_dirs_are_pre_owned_on_node1(self) -> None:
         # Restricted Pods can't chown their hostPath, so Ansible owns that job (tracker #50).
         plays = yaml.safe_load((PROJECT_ROOT / "ansible/playbooks/k3s.yml").read_text(encoding="utf-8"))
@@ -813,10 +774,6 @@ class K3sNodeTests(unittest.TestCase):
         self.assertEqual((html["owner"], html["group"]), (33, 33))
         # The world lives on k3s-node-3 since tracker #78; node-1 removes its old copy.
         self.assertNotIn("/var/lib/k3s-apps-data/minecraft", dirs)
-        cleanup = [t for t in node1["post_tasks"] if t["name"] == "Remove the retired Minecraft world copy"]
-        self.assertEqual(cleanup[0]["ansible.builtin.file"], {"path": "/var/lib/k3s-apps-data/minecraft", "state": "absent"})
-        retired = [t for t in node1["post_tasks"] if t["name"] == "Remove the retired sankey-export state"]
-        self.assertEqual(retired[0]["ansible.builtin.file"], {"path": "/var/lib/k3s-sankey-export", "state": "absent"})
 
     def test_minecraft_node3_is_tainted_and_owns_the_world_dir(self) -> None:
         # ADR 0036: only Minecraft runs there, off node-1's kernel.

@@ -4,31 +4,31 @@ k3s_ingress_forward_enabled: true
 # Exports for k3s workloads, one node each: node-1 (192.168.101.10), Minecraft's on node-3 (.12); nothing else under /mnt/black-hdd.
 nfs_server_enabled: true
 nfs_server_exports:
-  # Target of k3s-apps' Authelia backup CronJob: see the authelia_backup role.
+  # Target of k3s-apps' Authelia backup CronJob.
   - path: /mnt/red-hdd/authelia-backup
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
-  # Target of k3s-apps' Stalwart backup CronJob: see the stalwart_backup role.
+  # Target of k3s-apps' Stalwart backup CronJob.
   - path: /mnt/red-hdd/stalwart-backup
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
-  # Target of k3s-apps' Vaultwarden backup CronJob: see the vaultwarden_backup role.
+  # Target of k3s-apps' Vaultwarden backup CronJob.
   - path: /mnt/red-hdd/vaultwarden-backup
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
-  # Target of k3s-apps' Vikunja backup CronJob (ADR 0039): see the vikunja_backup role.
+  # Target of k3s-apps' Vikunja backup CronJob (ADR 0039).
   - path: /mnt/red-hdd/vikunja-backup
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
-  # Target of k3s-apps' tickbook backup CronJob: see the tickbook_backup role.
+  # Target of k3s-apps' tickbook backup CronJob.
   - path: /mnt/red-hdd/tickbook-backup
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
-  # Target of k3s-apps' Minecraft backup sidecar on k3s-node-3 (ADR 0036): see the minecraft_backup role.
+  # Target of k3s-apps' Minecraft backup sidecar on k3s-node-3 (ADR 0036).
   - path: /mnt/red-hdd/minecraft-backup
     client: 192.168.101.12
     options: rw,sync,no_subtree_check,root_squash
-  # Paperless-ngx (ADR 0023): see the paperless_storage role.
+  # Paperless-ngx (ADR 0023).
   - path: /mnt/black-hdd/paperless-media
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
@@ -43,15 +43,9 @@ nfs_server_exports:
     client: 192.168.101.10
     options: rw,sync,no_subtree_check,root_squash
 
-# Needs the home-infra/monitoring secrets in Secrets Manager: see the monitoring README.
 monitoring_enabled: true
-# Additive listener for the k3s-native Alertmanager; the ntfy relay stays on this host.
-monitoring_ntfy_relay_k3s_bind_address: 192.168.101.1
-# k3s' Prometheus scrapes these (ADR 0035).
+# k3s' Prometheus scrapes it (ADR 0035).
 monitoring_node_exporter_k3s_bind_address: 192.168.101.1
-monitoring_github_runner_exporter_k3s_bind_address: 192.168.101.1
-# GitHub's view of the runners; PAT from Secrets Manager, repos in github_runner_repositories.yml.
-monitoring_github_runner_exporter_enabled: true
 
 # The host journal goes to k3s' Loki (ADR 0035).
 monitoring_alloy_enabled: true
@@ -60,30 +54,9 @@ monitoring_alloy_enabled: true
 blocky_ipv6_relay_enabled: true
 blocky_ipv6_relay_lan_prefix: fd71:c3c8:f74d::/64
 
-# Destination side only; k3s-apps' CronJob does the backup. See the authelia_backup role.
-authelia_backup_enabled: true
-
-# Destination side only; k3s-apps' CronJob does the backup. See the stalwart_backup role.
-stalwart_backup_enabled: true
-
-# Destination side only; k3s-apps' CronJob does the backup. See the vaultwarden_backup role.
-vaultwarden_backup_enabled: true
-
-# Destination side only; k3s-apps' CronJob does the backup. See the vikunja_backup role.
-vikunja_backup_enabled: true
-
-# Destination side only; k3s-apps' CronJob does the backup. See the tickbook_backup role.
-tickbook_backup_enabled: true
-
-# Destination side only; k3s-apps' Minecraft Pod does the backup. See the minecraft_backup role.
-minecraft_backup_enabled: true
-
 # Destination side only; the laptop's restic writes over SFTP. See the laptop_backup role.
 laptop_backup_enabled: true
 laptop_backup_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP3VR+78SyWww2Ko3CnEz4pW+8Q9vo2jnhNfi5l/bWsK laptop-backup
-
-# Host side of Paperless-ngx (ADR 0023): see the paperless_storage role.
-paperless_storage_enabled: true
 
 # Container UUIDs, chosen before formatting (storage role README).
 black_hdd_luks_uuid: "e9b9d88d-b3a1-44fa-9ab7-f67fe9dbfb9c"

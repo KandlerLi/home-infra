@@ -6,206 +6,56 @@
       ansible.builtin.assert:
         that:
           - monitoring_bind_address == "127.0.0.1"
-          - monitoring_ntfy_topic | trim | length >= 20
-          - monitoring_ntfy_topic | trim != "CHANGE_ME"
-          - monitoring_ntfy_relay_port | int > 1024
-          # Additive: the relay keeps its loopback listener.
-          - >-
-            monitoring_ntfy_relay_k3s_bind_address | length == 0
-            or monitoring_ntfy_relay_k3s_bind_address == "192.168.101.1"
           - >-
             monitoring_node_exporter_k3s_bind_address | length == 0
             or monitoring_node_exporter_k3s_bind_address == "192.168.101.1"
-          - >-
-            monitoring_github_runner_exporter_k3s_bind_address | length == 0
-            or monitoring_github_runner_exporter_k3s_bind_address == "192.168.101.1"
           # The journal goes only to k3s' Loki (ADR 0035).
           - monitoring_alloy_loki_address == "192.168.101.10:3100"
         fail_msg: >-
-          Set monitoring_ntfy_topic in Secrets Manager (home-infra/monitoring)
-          before the first deploy, keep the *_k3s_bind_address listeners empty or pinned to
-          the k3s VM's isolated network address, and point
+          Keep monitoring_node_exporter_k3s_bind_address empty or pinned to
+          the k3s VMs' isolated network, and point
           monitoring_alloy_loki_address at k3s' Loki.
-      no_log: true
 
-    # Not a container, so systemd takes the plain username.
-    - name: Create ntfy relay service account
-      ansible.builtin.user:
-        name: "{{ monitoring_ntfy_relay_service_user }}"
-        system: true
-        create_home: false
-        shell: /usr/sbin/nologin
+    # One-time: the ntfy relay and the GitHub runner exporter are gone; drop these three tasks after the rollout.
+    - name: Stop the retired services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      loop: &retired
+        - ntfy-relay
+        - github-runner-exporter
+      register: monitoring_retired
+      failed_when: monitoring_retired is failed and 'Could not find the requested service' not in monitoring_retired.msg
 
-    # Its own task ahead of the loop: see ADR 0019 for the EACCES this avoids.
-    - name: Create monitoring data root directory
+    - name: Remove the retired services' files
       ansible.builtin.file:
-        path: "{{ monitoring_data_dir }}"
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/ntfy-relay.service
+        - /etc/systemd/system/github-runner-exporter.service
+        - "{{ monitoring_data_dir }}/ntfy-relay"
+        - "{{ monitoring_data_dir }}/github-runner-exporter"
+        - /usr/local/lib/monitoring/ntfy-relay
+        - /usr/local/lib/monitoring/github-runner-exporter
+
+    - name: Remove the retired services' accounts
+      ansible.builtin.user:
+        name: "monitoring-{{ item }}"
+        state: absent
+      loop: *retired
 
     - name: Create monitoring directories
       ansible.builtin.file:
-        path: "{{ item.path }}"
-        state: directory
-        owner: "{{ item.owner }}"
-        group: "{{ item.owner }}"
-        mode: "0750"
-      loop:
-        - path: "{{ monitoring_data_dir }}/ntfy-relay"
-          owner: "{{ monitoring_ntfy_relay_service_user }}"
-      loop_control:
-        label: "{{ item.path }}"
-
-    # Its own task: root-owned but readable by the relay's account.
-    - name: Create ntfy relay install directory
-      ansible.builtin.file:
-        path: "{{ monitoring_ntfy_relay_install_dir }}"
+        path: "{{ item }}"
         state: directory
         owner: root
         group: root
         mode: "0755"
-
-    - name: Install ntfy topic file for the relay
-      ansible.builtin.copy:
-        content: "{{ monitoring_ntfy_topic }}"
-        dest: "{{ monitoring_data_dir }}/ntfy-relay/ntfy_topic"
-        owner: "{{ monitoring_ntfy_relay_service_user }}"
-        group: "{{ monitoring_ntfy_relay_service_user }}"
-        mode: "0400"
-      no_log: true
-
-    - name: Install ntfy relay script
-      ansible.builtin.copy:
-        src: ntfy_relay.py
-        dest: "{{ monitoring_ntfy_relay_install_dir }}/ntfy_relay.py"
-        owner: root
-        group: root
-        mode: "0644"
-      register: monitoring_ntfy_relay_script
-
-    - name: Install ntfy relay systemd unit
-      ansible.builtin.template:
-        src: ntfy-relay.service.j2
-        dest: /etc/systemd/system/ntfy-relay.service
-        owner: root
-        group: root
-        mode: "0644"
-      register: monitoring_ntfy_relay_unit
-
-    - name: Reload systemd for the ntfy relay unit
-      ansible.builtin.systemd_service:
-        daemon_reload: true
-      when: monitoring_ntfy_relay_unit.changed
-
-    - name: Ensure ntfy relay is enabled and running
-      ansible.builtin.systemd_service:
-        name: ntfy-relay.service
-        enabled: true
-        state: >-
-          {{ 'restarted' if (monitoring_ntfy_relay_script.changed
-             or monitoring_ntfy_relay_unit.changed) else 'started' }}
-
-    - name: Verify ntfy relay is ready on host loopback
-      ansible.builtin.uri:
-        url: "http://{{ monitoring_bind_address }}:{{ monitoring_ntfy_relay_port }}/healthz"
-        method: GET
-        status_code: 200
-      register: monitoring_ntfy_relay_health
-      retries: 10
-      delay: 2
-      until: monitoring_ntfy_relay_health.status == 200
-      when: not ansible_check_mode
-
-    - name: Configure GitHub runner exporter
-      when: monitoring_github_runner_exporter_enabled | bool
-      block:
-        - name: Validate GitHub runner exporter configuration
-          ansible.builtin.assert:
-            that:
-              - monitoring_github_runner_exporter_token | trim | length > 0
-              - monitoring_github_runner_exporter_repositories | length > 0
-            fail_msg: >-
-              Write monitoring_github_runner_exporter_token into
-              home-infra/prometheus (see secrets-manager's runbook for it)
-              and run scripts/sync_github_runner_repositories.py.
-          no_log: true
-
-        - name: Create GitHub runner exporter service account
-          ansible.builtin.user:
-            name: "{{ monitoring_github_runner_exporter_service_user }}"
-            system: true
-            create_home: false
-            shell: /usr/sbin/nologin
-
-        - name: Create GitHub runner exporter directories
-          ansible.builtin.file:
-            path: "{{ item.path }}"
-            state: directory
-            owner: "{{ item.owner }}"
-            group: "{{ item.owner }}"
-            mode: "{{ item.mode }}"
-          loop:
-            - path: "{{ monitoring_data_dir }}/github-runner-exporter"
-              owner: "{{ monitoring_github_runner_exporter_service_user }}"
-              mode: "0750"
-            - path: "{{ monitoring_github_runner_exporter_install_dir }}"
-              owner: root
-              mode: "0755"
-          loop_control:
-            label: "{{ item.path }}"
-
-        - name: Install GitHub runner exporter token
-          ansible.builtin.copy:
-            content: "{{ monitoring_github_runner_exporter_token | trim }}"
-            dest: "{{ monitoring_data_dir }}/github-runner-exporter/token"
-            owner: "{{ monitoring_github_runner_exporter_service_user }}"
-            group: "{{ monitoring_github_runner_exporter_service_user }}"
-            mode: "0400"
-          no_log: true
-
-        - name: Install GitHub runner exporter script
-          ansible.builtin.copy:
-            src: github_runner_exporter.py
-            dest: "{{ monitoring_github_runner_exporter_install_dir }}/github_runner_exporter.py"
-            owner: root
-            group: root
-            mode: "0644"
-          register: monitoring_github_runner_exporter_script
-
-        - name: Install GitHub runner exporter systemd unit
-          ansible.builtin.template:
-            src: github-runner-exporter.service.j2
-            dest: /etc/systemd/system/github-runner-exporter.service
-            owner: root
-            group: root
-            mode: "0644"
-          register: monitoring_github_runner_exporter_unit
-
-        - name: Reload systemd for the GitHub runner exporter unit
-          ansible.builtin.systemd_service:
-            daemon_reload: true
-          when: monitoring_github_runner_exporter_unit.changed
-
-        - name: Ensure GitHub runner exporter is enabled and running
-          ansible.builtin.systemd_service:
-            name: github-runner-exporter.service
-            enabled: true
-            state: >-
-              {{ 'restarted' if (monitoring_github_runner_exporter_script.changed
-                 or monitoring_github_runner_exporter_unit.changed) else 'started' }}
-
-        - name: Verify GitHub runner exporter is ready on host loopback
-          ansible.builtin.uri:
-            url: "http://{{ monitoring_bind_address }}:{{ monitoring_github_runner_exporter_port }}/healthz"
-            method: GET
-            status_code: 200
-          register: monitoring_github_runner_exporter_health
-          retries: 10
-          delay: 2
-          until: monitoring_github_runner_exporter_health.status == 200
-          when: not ansible_check_mode
+      loop:
+        - "{{ monitoring_data_dir }}"
+        - "{{ monitoring_backup_freshness_script | dirname }}"
 
     - name: Create node_exporter textfile directory
       ansible.builtin.file:
