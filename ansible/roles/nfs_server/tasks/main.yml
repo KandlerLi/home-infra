@@ -45,6 +45,30 @@
         update_cache: true
         cache_valid_time: 86400
 
+    # Not restarted on change: that would stall the VMs' mounts, so it takes effect at the next reboot.
+    - name: Serve NFSv4 only
+      ansible.builtin.copy:
+        content: |
+          # Managed by home-infra's nfs_server role; hand edits are overwritten.
+          [nfsd]
+          vers2=n
+          vers3=n
+        dest: /etc/nfs.conf.d/home-infra.conf
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Masked, not removed: nfs-kernel-server depends on rpcbind.
+    - name: Keep the NFSv3 and pNFS helpers from starting
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        masked: true
+      loop:
+        - rpcbind.service
+        - rpcbind.socket
+        - rpc-statd.service
+        - nfs-blkmap.service
+
     - name: Create NFS exports include directory
       ansible.builtin.file:
         path: "{{ nfs_server_exports_file | dirname }}"

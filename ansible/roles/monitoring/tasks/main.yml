@@ -118,6 +118,20 @@
       until: monitoring_node_exporter_ready.status == 200
       when: not ansible_check_mode
 
+    # Debian's default config checks every disk; k3s-apps' Loki rule alerts on what smartd logs as critical.
+    - name: Install smartd
+      ansible.builtin.apt:
+        name: smartmontools
+        state: present
+        install_recommends: false
+
+    - name: Ensure smartd is enabled and running
+      ansible.builtin.systemd_service:
+        name: smartmontools.service
+        enabled: true
+        state: started
+      when: not ansible_check_mode
+
     - name: Ship the host journal to k3s' Loki
       when: monitoring_alloy_enabled | bool
       block:

@@ -28,3 +28,52 @@
     # Writes into the monitoring role's textfile directory, next to backups.prom.
     - role: reboot_required
       reboot_required_textfile_dir: "{{ monitoring_backup_textfile_dir }}"
+
+  # One-time removal of host leftovers without a consumer; dropped again once rolled out.
+  post_tasks:
+    - name: Remove packages nothing on the host uses any more
+      ansible.builtin.apt:
+        name:
+          - avahi-daemon
+          - build-essential
+          - chromium
+          - open-iscsi
+          - xvfb
+        state: absent
+        purge: true
+        autoremove: true
+
+    - name: Remove the retired Sankey exporter's files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/sankey-export.service
+        - /etc/systemd/system/sankey-export.timer
+        - /usr/local/lib/sankey-export
+        - /var/lib/sankey-export
+        - /etc/sankey-export
+      register: sankey_export_files
+
+    - name: Reload systemd after removing the Sankey exporter's units
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: sankey_export_files is changed
+
+    - name: Remove the retired Sankey exporter's account
+      ansible.builtin.user:
+        name: sankey-export
+        state: absent
+
+    - name: List libvirt storage pools
+      ansible.builtin.command:
+        argv: [virsh, pool-list, --all, --name]
+      register: libvirt_pools
+      changed_when: false
+      check_mode: false
+
+    # Its directory is gone, so libvirt logs an error at every boot.
+    - name: Remove the old runner VM's storage pool definition
+      ansible.builtin.command:
+        argv: [virsh, pool-undefine, github-runner]
+      when: "'github-runner' in libvirt_pools.stdout_lines | map('trim')"

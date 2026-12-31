@@ -14,6 +14,8 @@ applied when included -- only used by `ansible/playbooks/k3s.yml`, not
   sequential shutdown took 3 + 3.5 minutes. `libvirt-guests.sh` sources
   that file on every run, so this needs no restart of `libvirt-guests`
   (which would shut the VMs down).
+- Removes libvirt's `default` network, which the package creates: the VMs
+  only use `k3s_node`'s own network.
 - Verifies the QEMU runtime user/group exist via `ansible.builtin.getent`
   (which fails the task itself on a missing key -- no separate assert
   needed) and creates the cloud image cache directory.
