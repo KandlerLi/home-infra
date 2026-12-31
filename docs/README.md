@@ -174,18 +174,6 @@ homeserver, since that has no public API to reach safely the way
 running `scripts/roll-out.sh apply` yourself, on your own machine, over
 the local network, exactly as before.
 
-That self-hosted runner itself used to be a standalone libvirt VM
-managed by this repo's own (now-deleted) `github_runner` role. As of
-2026-08-31 it's a k3s-native replacement instead
-([`k3s-apps`](https://github.com/KandlerLi/k3s-apps)' own `modules/github_runner/`), confirmed live across
-every repository with a real successful `Checks` run, `home-infra`
-itself included, before the old VM was deregistered and torn down.
-[`repo-infra/config.yml`](https://github.com/KandlerLi/repo-infra/blob/main/config.yml)'s `runner: true` flag on a repository
-entry is still the source of truth for which repositories get one; only
-where that list now gets synced to changed (see
-`scripts/sync_github_runner_repositories.py`, which writes
-[`k3s-bootstrap`](https://github.com/KandlerLi/k3s-bootstrap)'s list of runner scale sets).
-
 ## Backup restore drill
 
 `scripts/verify-backups.sh` checks from the laptop that every backup on
