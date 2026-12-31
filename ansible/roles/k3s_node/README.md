@@ -9,17 +9,17 @@ normal homelab apply.
 
 Two nodes share this one role, distinguished by `k3s_node_join_mode`:
 `k3s-node-1` (`server`, the default -- everything else in the cluster
-runs here) and `k3s-node-2` (`agent`, joined to `k3s-node-1`'s control
-plane and tainted `ci=github-runner:NoSchedule` so only
-[`k3s-apps`](https://github.com/KandlerLi/k3s-apps)' own `modules/github_runner/` Pods ever land there --
-see that repo's README). Both share the same isolated NAT network
+runs here) and `k3s-node-3` (`agent`, joined to `k3s-node-1`'s control
+plane and tainted `workload=minecraft:NoSchedule`, so only the Minecraft
+server runs there, ADR 0036). `k3s-node-2`, the CI runner node, was removed
+on 2026-12-31. Both share the same isolated NAT network
 (`k3s_network`, `virbr11`) rather than each getting their own: a
 second DHCP reservation is added to the *live* network via `virsh
 net-update ... --live --config` when a second node provisions
 (`provision_vm.yml`), never a full redefine -- that would only touch
 libvirt's persistent config, not the already-running dnsmasq instance,
 and could otherwise interrupt `k3s-node-1`'s own active connections.
-The agents (`k3s-node-2`, `k3s-node-3`) join with the **agent token**,
+The agent joins with the **agent token**,
 never the server token: the server token can also fetch the cluster's
 bootstrap data (CA keys), so root on an agent would mean cluster-admin.
 `k3s-node-1` generates the agent secret once into
@@ -42,15 +42,14 @@ Two modes, run as two separate plays in `ansible/playbooks/k3s.yml`:
   `github_runner` used to (same URL/checksum/path convention) so the
   image is only ever downloaded once even with two nodes now sharing
   it. Registers the running VM into the `k3s_nodes` inventory group
-  (SSH via `ProxyJump` through the homeserver). `k3s-node-2`'s own
+  (SSH via `ProxyJump` through the homeserver). `k3s-node-3`'s own
   provisioning play overrides
   `k3s_node_vm_name`/`_disk_path`/`_ip`/`_mac`/`_ssh_host_key_alias`
-  and `k3s_node_inventory_group: k3s_agent_nodes`, so it lands in a
+  and `k3s_node_inventory_group: k3s_minecraft_nodes`, so it lands in a
   distinct inventory group from `k3s-node-1` rather than a generic
-  loop over both. `k3s-node-3` (Minecraft, ADR 0036) does the same with
-  `k3s_minecraft_nodes`, so its agent play can set its own taint.
+  loop over both.
 - `k3s_node_role_mode: configure_guest` -- runs *inside* the VM
-  (`hosts: k3s_nodes` for the server, `hosts: k3s_agent_nodes` for the
+  (`hosts: k3s_nodes` for the server, `hosts: k3s_minecraft_nodes` for the
   agent). Downloads a specific, checksum-verified k3s release binary
   (same `get_url` + remote-checksum-file idiom `provision_vm` already
   uses for the Debian cloud image -- not the `get.k3s.io` install

@@ -54,7 +54,7 @@ k3s_node_inventory_group: k3s_nodes
 k3s_node_join_mode: server
 k3s_node_join_server_url: ""
 k3s_node_join_token: ""
-# Keeps the CI runner Pods on the agent node only.
+# Keeps an agent node to its own workload.
 k3s_node_agent_node_taint: ""
 k3s_node_agent_node_label: ""
 k3s_node_agent_env_path: /etc/systemd/system/k3s-agent.service.env

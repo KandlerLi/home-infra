@@ -192,7 +192,7 @@ decrypts its backup is checked every night by the `authelia-backup` CronJob in
 
 ## Hardware maintenance shutdown
 
-The guarded shutdown helper shuts down the running libvirt VMs (`k3s-node-2`
+The guarded shutdown helper shuts down the running libvirt VMs (`k3s-node-3`
 before `k3s-node-1`, up to 5 minutes each), flushes filesystem buffers, and
 powers off the host. It refuses to continue if `/mnt/black-hdd` is not mounted, and
 stops without powering off if a VM doesn't shut down in time. It does not

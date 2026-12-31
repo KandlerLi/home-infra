@@ -80,7 +80,7 @@ class RebootRequiredRoleTests(unittest.TestCase):
             site,
         )
         self.assertLess(site.index("- monitoring\n"), site.index("- role: reboot_required"))
-        play = k3s.split("hosts: k3s_nodes:k3s_agent_nodes:k3s_minecraft_nodes", 1)[1].split(
+        play = k3s.split("hosts: k3s_nodes:k3s_minecraft_nodes", 1)[1].split(
             "\n- name:", 1
         )[0]
         self.assertIn("role: reboot_required", play)
