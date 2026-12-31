@@ -114,28 +114,3 @@
     path: /etc/iptables/rules.v4
     regexp: '^(\[\d+:\d+\] )?-A LIBVIRT_'
     state: absent
-
-# One-time removal of the return path tried in #232; dropped again once rolled out.
-- name: Check for the robot address's former return path
-  ansible.builtin.stat:
-    path: /etc/systemd/system/robot-return-path.service
-  register: k3s_ingress_forward_old_return_path
-
-- name: Remove the robot address's former return path
-  when: k3s_ingress_forward_old_return_path.stat.exists
-  block:
-    # Stopping it also removes its routing and mark rules.
-    - name: Stop the former return path
-      ansible.builtin.systemd_service:
-        name: robot-return-path.service
-        state: stopped
-        enabled: false
-
-    - name: Delete the former return path's unit
-      ansible.builtin.file:
-        path: /etc/systemd/system/robot-return-path.service
-        state: absent
-
-    - name: Reload systemd without the former return path
-      ansible.builtin.systemd_service:
-        daemon_reload: true
