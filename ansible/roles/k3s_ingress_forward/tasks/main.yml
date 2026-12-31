@@ -114,3 +114,27 @@
     path: /etc/iptables/rules.v4
     regexp: '^(\[\d+:\d+\] )?-A LIBVIRT_'
     state: absent
+
+- name: Install the robot address's return path
+  ansible.builtin.template:
+    src: robot-return-path.service.j2
+    dest: /etc/systemd/system/robot-return-path.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: k3s_ingress_forward_return_path_unit
+
+# Stopping it removes its rules. A first dry run has no unit yet.
+- name: Switch the robot address's return path on or off
+  ansible.builtin.systemd_service:
+    name: robot-return-path.service
+    daemon_reload: true
+    enabled: "{{ k3s_ingress_forward_return_path_on }}"
+    state: >-
+      {{ 'stopped' if not k3s_ingress_forward_return_path_on
+      else 'restarted' if k3s_ingress_forward_return_path_unit is changed
+      else 'started' }}
+  vars:
+    k3s_ingress_forward_return_path_on: >-
+      {{ (k3s_ingress_forward_enabled | bool) and (k3s_ingress_forward_robot_return_path | bool) }}
+  ignore_errors: "{{ ansible_check_mode }}"

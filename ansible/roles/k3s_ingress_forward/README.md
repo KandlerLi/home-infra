@@ -78,6 +78,15 @@ the packet level -- k3s's own Traefik ([`k3s-apps`](https://github.com/KandlerLi
   FRITZ!Box (by hand) sends it to the homeserver, and this rule on to
   Traefik. It opens nothing to the internet, where the address isn't routed.
   Anything else sent to it is dropped by the `FORWARD` policy.
+- **Answers from that address go back through the FRITZ!Box**
+  (`robot-return-path.service`). LAN clients reach `203.0.113.10` through the
+  FRITZ!Box, but the homeserver would answer them directly. The FRITZ!Box then
+  sees half a connection and can drop the rest: from a laptop on the WLAN nearly
+  every connection hung. The unit marks only answers of connections that were
+  opened to this address, and a routing table of its own sends them to the
+  FRITZ!Box. If the unit fails, answers take the direct way as before.
+  `k3s_ingress_forward_robot_return_path: false` removes it again. Changing the
+  mark, table or gateway needs an apply with `false` first.
 - **Persisted via `iptables-persistent`** (`netfilter-persistent
   save`, only when a rule actually changed) so the relay survives a
   reboot -- debconf-preseeded to skip its install-time interactive
