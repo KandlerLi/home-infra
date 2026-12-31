@@ -16,36 +16,6 @@
           the k3s VMs' isolated network, and point
           monitoring_alloy_loki_address at k3s' Loki.
 
-    # One-time: the ntfy relay and the GitHub runner exporter are gone; drop these three tasks after the rollout.
-    - name: Stop the retired services
-      ansible.builtin.systemd_service:
-        name: "{{ item }}"
-        enabled: false
-        state: stopped
-      loop: &retired
-        - ntfy-relay
-        - github-runner-exporter
-      register: monitoring_retired
-      failed_when: monitoring_retired is failed and 'Could not find the requested service' not in monitoring_retired.msg
-
-    - name: Remove the retired services' files
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /etc/systemd/system/ntfy-relay.service
-        - /etc/systemd/system/github-runner-exporter.service
-        - "{{ monitoring_data_dir }}/ntfy-relay"
-        - "{{ monitoring_data_dir }}/github-runner-exporter"
-        - /usr/local/lib/monitoring/ntfy-relay
-        - /usr/local/lib/monitoring/github-runner-exporter
-
-    - name: Remove the retired services' accounts
-      ansible.builtin.user:
-        name: "monitoring-{{ item }}"
-        state: absent
-      loop: *retired
-
     - name: Create monitoring directories
       ansible.builtin.file:
         path: "{{ item }}"
