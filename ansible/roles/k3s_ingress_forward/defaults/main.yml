@@ -14,15 +14,6 @@ k3s_ingress_forward_target_bridge: virbr11
 # The one address besides the homeserver's own that a rule may match: a documentation address (RFC 5737), never routed on
 # the internet. The FRITZ!Box routes it here for the robot vacuum, which refuses private addresses (ADR 0043).
 k3s_ingress_forward_robot_ip: 203.0.113.10
-# Sends the answers from that address back through the FRITZ!Box, which drops connections it sees only one way of.
-k3s_ingress_forward_robot_return_path: true
-k3s_ingress_forward_lan_gateway: 192.168.178.1
-k3s_ingress_forward_return_mark: "0x2b"
-k3s_ingress_forward_return_table: 43
-k3s_ingress_forward_return_mark_rule: >-
-  PREROUTING -i {{ k3s_ingress_forward_target_bridge }} -m conntrack
-  --ctorigdst {{ k3s_ingress_forward_robot_ip }} --ctdir REPLY
-  -j MARK --set-mark {{ k3s_ingress_forward_return_mark }}
 
 # public_port on the homeserver, target_port on the k3s Service (or node port), protocol, target_ip and destination per rule.
 k3s_ingress_forward_rules:

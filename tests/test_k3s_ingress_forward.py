@@ -132,28 +132,6 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
             ],
         )
 
-    def test_return_path_touches_only_answers_from_the_robot_address(self) -> None:
-        # A wider match would send every LAN client's answers through the FRITZ!Box.
-        defaults = yaml.safe_load(
-            (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-        )
-        rule = defaults["k3s_ingress_forward_return_mark_rule"]
-
-        self.assertIn("-i {{ k3s_ingress_forward_target_bridge }}", rule)
-        self.assertIn("--ctorigdst {{ k3s_ingress_forward_robot_ip }}", rule)
-        self.assertIn("--ctdir REPLY", rule)
-
-    def test_return_path_is_removed_when_switched_off(self) -> None:
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        unit = (ROLE_ROOT / "templates/robot-return-path.service.j2").read_text(
-            encoding="utf-8"
-        )
-
-        self.assertIn("'stopped' if not k3s_ingress_forward_return_path_on", tasks)
-        self.assertIn("k3s_ingress_forward_robot_return_path | bool", tasks)
-        for removal in ("iptables -w -t mangle -D", "ip rule del", "ip route flush"):
-            self.assertIn(f"ExecStop=-/usr/sbin/{removal}", unit)
-
     def test_only_minecraft_rules_leave_node1(self) -> None:
         defaults = yaml.safe_load(
             (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
