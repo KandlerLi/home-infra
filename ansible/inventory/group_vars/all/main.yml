@@ -50,10 +50,6 @@ monitoring_node_exporter_k3s_bind_address: 192.168.101.1
 # The host journal goes to k3s' Loki (ADR 0035).
 monitoring_alloy_enabled: true
 
-# The LAN's ULA prefix, which never rotates; it is the relay's access boundary. See the role README.
-blocky_ipv6_relay_enabled: true
-blocky_ipv6_relay_lan_prefix: fd71:c3c8:f74d::/64
-
 # Destination side only; the laptop's restic writes over SFTP. See the laptop_backup role.
 laptop_backup_enabled: true
 laptop_backup_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP3VR+78SyWww2Ko3CnEz4pW+8Q9vo2jnhNfi5l/bWsK laptop-backup

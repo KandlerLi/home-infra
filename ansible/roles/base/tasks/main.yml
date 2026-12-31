@@ -180,9 +180,7 @@
       IPv6 address generation is now pinned to EUI-64, but enp0s25's
       current address won't change until it re-processes a Router
       Advertisement -- bounce the interface or reboot. Then confirm
-      with `ip -6 addr show {{ base_e1000e_interface }}` and re-point
-      the FRITZ!Box's DNSv6-Server at the new address (see
-      the private task list's "Homeserver has no stable IPv6 address").
+      with `ip -6 addr show {{ base_e1000e_interface }}`.
   when: base_ipv6_sysctl.changed
 
 - name: Ensure www-data group exists

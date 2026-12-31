@@ -28,4 +28,55 @@
     # Writes into the monitoring role's textfile directory, next to backups.prom.
     - role: reboot_required
       reboot_required_textfile_dir: "{{ monitoring_backup_textfile_dir }}"
-    - blocky_ipv6_relay
+
+  # One-time removal, dropped after the rollout.
+  post_tasks:
+    - name: Stop the retired IPv6 DNS relay
+      ansible.builtin.systemd_service:
+        name: blocky-ipv6-relay.service
+        enabled: false
+        state: stopped
+      register: retired_relay
+      failed_when: retired_relay is failed and 'Could not find the requested service' not in retired_relay.msg
+
+    - name: Remove the relay's files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/blocky-ipv6-relay.service
+        - /usr/local/lib/blocky-ipv6-relay
+      register: retired_relay_files
+
+    - name: Reload systemd without the relay's unit
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+      when: retired_relay_files is changed
+
+    - name: Remove the relay's account
+      ansible.builtin.user:
+        name: blocky-ipv6-relay
+        state: absent
+
+    - name: Remove the relay's ip6tables rules
+      ansible.builtin.iptables:
+        state: absent
+        ip_version: ipv6
+        chain: INPUT
+        protocol: "{{ item }}"
+        destination_port: 53
+        source: fd71:c3c8:f74d::/64
+        jump: ACCEPT
+        comment: "blocky_ipv6_relay: allow {{ item }} 53 from fd71:c3c8:f74d::/64"
+      loop:
+        - tcp
+        - udp
+      register: retired_relay_firewall
+
+    - name: Persist the removal across reboots
+      ansible.builtin.command:
+        argv:
+          - netfilter-persistent
+          - save
+      changed_when: true
+      when: retired_relay_firewall is changed
