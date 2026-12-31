@@ -72,6 +72,12 @@ the packet level -- k3s's own Traefik ([`k3s-apps`](https://github.com/KandlerLi
   `destination_port` just like real inbound traffic. See
   history.md for the two real incidents (an `ImagePullBackOff`
   and a Nextcloud AIO/`ghcr.io` crash loop) that found each gap.
+- **One rule matches another address, `203.0.113.10:443`** (ADR 0043). The
+  robot vacuum refuses private addresses for its cloud, so Blocky gives it
+  this one, which RFC 5737 reserves for documentation. A static route in the
+  FRITZ!Box (by hand) sends it to the homeserver, and this rule on to
+  Traefik. It opens nothing to the internet, where the address isn't routed.
+  Anything else sent to it is dropped by the `FORWARD` policy.
 - **Persisted via `iptables-persistent`** (`netfilter-persistent
   save`, only when a rule actually changed) so the relay survives a
   reboot -- debconf-preseeded to skip its install-time interactive

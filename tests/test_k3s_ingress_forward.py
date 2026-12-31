@@ -114,6 +114,24 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
             self.assertEqual(matching[0]["target_ip"], "192.168.101.12")
         self.assertNotIn(25575, {r["public_port"] for r in rules})
 
+    def test_only_the_robot_rule_matches_another_address(self) -> None:
+        # The robot vacuum refuses private addresses (ADR 0043); HTTPS to Traefik only.
+        defaults = yaml.safe_load(
+            (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
+        )
+
+        self.assertEqual(defaults["k3s_ingress_forward_robot_ip"], "203.0.113.10")
+        self.assertEqual(
+            [r for r in defaults["k3s_ingress_forward_rules"] if "destination" in r],
+            [
+                {
+                    "public_port": 443,
+                    "target_port": 443,
+                    "destination": "{{ k3s_ingress_forward_robot_ip }}",
+                }
+            ],
+        )
+
     def test_only_minecraft_rules_leave_node1(self) -> None:
         defaults = yaml.safe_load(
             (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
@@ -188,7 +206,13 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
         dnat_task = tasks.split(
             "Relay ingress traffic to k3s via DNAT", 1
         )[1]
-        self.assertIn('destination: "{{ ansible_host }}"', dnat_task)
+        # A rule's own destination is limited to the robot vacuum's address by the role's assert (ADR 0043).
+        self.assertIn(
+            'destination: "{{ item.destination | default(ansible_host) }}"', dnat_task
+        )
+        self.assertIn(
+            "difference([ansible_host, k3s_ingress_forward_robot_ip])", tasks
+        )
 
     def test_rule_protocol_defaults_to_tcp_but_is_overridable(self) -> None:
         # DNS needs tcp and udp on one port, so protocol is per rule.
