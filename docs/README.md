@@ -20,8 +20,7 @@ The homeserver hosts the k3s cluster; the applications run there
   the GitHub runner exporter and the backup-freshness timer; the
   monitoring server side runs in k3s (ADR 0035)
 - The Blocky IPv6 relay
-- Tang on `rasp` and a LUKS test volume, for the disk encryption work
-  (tracker #41)
+- Tang on `rasp`, which unlocks the homeserver's encrypted HDDs at boot
 
 Each role has its own short `README.md` under `ansible/roles/<name>/`
 with its enable flag, key variables, and how it's invoked.

@@ -36,6 +36,8 @@ through Tang ([`tang_server`](../tang_server/README.md)), at boot as well.
 - The role never formats a disk or binds it to Tang. Both are manual steps,
   so a wrong variable can't destroy data.
 - Emptying the UUID again leaves the crypttab entry in place; remove it by hand.
+- When a disk stays locked, or Tang has to be replaced:
+  [Encrypted HDDs](https://github.com/KandlerLi/home-infra-docs/blob/main/docs/runbooks/encrypted-hdds.md).
 
 See `tests/test_storage.py` for the invariants this role is expected to
 hold (mount-before-use ordering, UUID-based mounting, the setgid bit).
