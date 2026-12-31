@@ -131,23 +131,6 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
         }
         self.assertEqual(off_node1, {25565, 19132})
 
-    def test_retired_minecraft_rules_on_node1_are_removed(self) -> None:
-        # The role only touches listed rules; the old node-1 DNATs would keep matching first.
-        defaults = yaml.safe_load(
-            (ROLE_ROOT / "defaults/main.yml").read_text(encoding="utf-8")
-        )
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        retired = {
-            (r["public_port"], r["protocol"], r["target_port"])
-            for r in defaults["k3s_ingress_forward_retired_rules"]
-        }
-
-        self.assertEqual(
-            retired, {(25565, "tcp", 25565), (19132, "udp", 19132), (19132, "tcp", 19132)}
-        )
-        self.assertIn('loop: "{{ k3s_ingress_forward_retired_rules }}"', tasks)
-        self.assertIn("k3s_ingress_forward_retired_dnat_result is changed", tasks)
-
     def test_forward_accept_rule_is_inserted_ahead_of_libvirt(
         self,
     ) -> None:
@@ -166,53 +149,6 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
 
         self.assertIn("    chain: FORWARD\n    policy: DROP\n", tasks)
         self.assertIn("k3s_ingress_forward_policy_result is changed", tasks)
-
-    def test_pre_fix_dnat_rule_shape_is_explicitly_reconciled(self) -> None:
-        # Re-applying the fixed rule would add it next to the old one, so the old shape is removed explicitly.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        reconcile_task = tasks.split(
-            "Remove the pre-fix DNAT rule shape (no interface restriction)", 1
-        )[1].split(
-            "Remove the destination-unrestricted DNAT rule shape", 1
-        )[0]
-        self.assertIn("state: absent", reconcile_task)
-        self.assertIn("table: nat", reconcile_task)
-        self.assertIn("chain: PREROUTING", reconcile_task)
-        self.assertIn("jump: DNAT", reconcile_task)
-        self.assertNotIn("in_interface", reconcile_task)
-
-        # iptables -C matches the comment too, so this reproduces the first rule's exact comment.
-        self.assertIn(
-            "k3s_ingress_forward: {{ item.public_port }} ->",
-            reconcile_task,
-        )
-        # The module args, not the loop label, must stay free of item.protocol.
-        module_args = reconcile_task.split("loop:", 1)[0]
-        self.assertNotIn("item.protocol", module_args)
-
-    def test_pre_fix_forward_accept_rule_shape_is_explicitly_reconciled(
-        self,
-    ) -> None:
-        # Same reconciliation for the FORWARD accept rule's first shape.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        reconcile_task = tasks.split(
-            "Remove the pre-fix FORWARD accept rule shape", 1
-        )[1].split("Relay ingress traffic to k3s via DNAT", 1)[0]
-        self.assertIn("state: absent", reconcile_task)
-        self.assertIn("chain: FORWARD", reconcile_task)
-        self.assertIn("protocol: tcp", reconcile_task)
-        self.assertIn("jump: ACCEPT", reconcile_task)
-
-        # Reproduces the first rule's exact comment, like the DNAT reconciliation.
-        self.assertIn(
-            "k3s_ingress_forward: allow ->\n"
-            "      {{ k3s_ingress_forward_target_ip }}:{{ item.target_port }}",
-            reconcile_task,
-        )
-        module_args = reconcile_task.split("loop:", 1)[0]
-        self.assertNotIn("item.protocol", module_args)
 
     def test_dnat_rule_targets_prerouting_nat_table(self) -> None:
         tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
@@ -252,39 +188,6 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
             "Relay ingress traffic to k3s via DNAT", 1
         )[1]
         self.assertIn('destination: "{{ ansible_host }}"', dnat_task)
-
-    def test_destination_unrestricted_dnat_rule_shape_is_explicitly_reconciled(
-        self,
-    ) -> None:
-        # Same explicit removal for the destination-unrestricted shape.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        reconcile_task = tasks.split(
-            "Remove the destination-unrestricted DNAT rule shape", 1
-        )[1].split("Relay ingress traffic to k3s via DNAT", 1)[0]
-        self.assertIn("state: absent", reconcile_task)
-        self.assertIn("table: nat", reconcile_task)
-        self.assertIn("chain: PREROUTING", reconcile_task)
-        self.assertIn("jump: DNAT", reconcile_task)
-        # The shape live between the interface fix and the destination fix.
-        self.assertIn(
-            'in_interface: "!{{ k3s_ingress_forward_target_bridge }}"',
-            reconcile_task,
-        )
-        # to_destination contains "destination:" too, so this checks for the new filter specifically.
-        self.assertNotIn('destination: "{{ ansible_host }}"', reconcile_task)
-        self.assertIn(
-            "register: k3s_ingress_forward_dnat_reconcile_result",
-            reconcile_task,
-        )
-
-        persist_task = tasks.split("Persist iptables rules across reboots", 1)[
-            1
-        ]
-        self.assertIn(
-            "k3s_ingress_forward_dnat_reconcile_result is changed",
-            persist_task,
-        )
 
     def test_rule_protocol_defaults_to_tcp_but_is_overridable(self) -> None:
         # DNS needs tcp and udp on one port, so protocol is per rule.
@@ -330,9 +233,6 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
         ]
         self.assertIn("netfilter-persistent", persist_task)
         self.assertIn("k3s_ingress_forward_accept_result is changed", persist_task)
-        self.assertIn(
-            "k3s_ingress_forward_accept_reconcile_result is changed", persist_task
-        )
         self.assertIn("k3s_ingress_forward_dnat_result is changed", persist_task)
 
     def test_rules_are_only_persisted_when_a_rule_changed(self) -> None:
@@ -341,28 +241,6 @@ class K3sIngressForwardRoleTests(unittest.TestCase):
 
         self.assertEqual(tasks.count("- netfilter-persistent"), 1)
         self.assertNotIn("Force-persist once", tasks)
-
-    def test_reconcile_task_result_is_registered_and_gates_persisting(
-        self,
-    ) -> None:
-        # An unregistered reconcile result skipped persisting, so a reboot would restore the old rule.
-        tasks = (ROLE_ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-
-        reconcile_task = tasks.split(
-            "Remove the pre-fix DNAT rule shape (no interface restriction)", 1
-        )[1].split(
-            "Remove the destination-unrestricted DNAT rule shape", 1
-        )[0]
-        self.assertIn(
-            "register: k3s_ingress_forward_reconcile_result", reconcile_task
-        )
-
-        persist_task = tasks.split("Persist iptables rules across reboots", 1)[
-            1
-        ]
-        self.assertIn(
-            "k3s_ingress_forward_reconcile_result is changed", persist_task
-        )
 
     def test_runs_against_the_homeserver_not_inside_a_k3s_vm(self) -> None:
         playbook = (

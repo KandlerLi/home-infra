@@ -61,7 +61,7 @@ class RoleRecapCallbackTests(unittest.TestCase):
         self.assertEqual(printed, [])
 
     def test_stats_banner_prints_one_sorted_line_per_role(self) -> None:
-        self.callback.v2_runner_on_ok(_result("tickbook_backup", changed=True))
+        self.callback.v2_runner_on_ok(_result("nfs_accounts", changed=True))
         self.callback.v2_runner_on_ok(_result("base", changed=False))
         printed = []
         self.callback._display = SimpleNamespace(
@@ -77,7 +77,7 @@ class RoleRecapCallbackTests(unittest.TestCase):
         # Sorted alphabetically.
         self.assertTrue(role_lines[0].startswith("base"))
         self.assertIn("changed=0", role_lines[0])
-        self.assertTrue(role_lines[1].startswith("tickbook_backup"))
+        self.assertTrue(role_lines[1].startswith("nfs_accounts"))
         self.assertIn("changed=1", role_lines[1])
 
 

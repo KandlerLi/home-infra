@@ -5,40 +5,14 @@
   gather_facts: true
 
   pre_tasks:
-    # The only Secrets Manager values Ansible consumes directly; everything else flows through k3s-apps' Terraform.
-    - name: Load Ansible-consumed secrets from AWS Secrets Manager
-      when: monitoring_enabled | bool or nextcloud_storage_restic_enabled | bool
-      block:
-        - name: Fetch the home-infra/monitoring secret group
-          ansible.builtin.set_fact:
-            _aws_secrets_monitoring: "{{ lookup('amazon.aws.secretsmanager_secret', 'home-infra/monitoring', region='eu-central-1') | from_json }}"
-          when: monitoring_enabled | bool
-
-        # Ansible-only, unlike home-infra/monitoring, which k3s-apps reads in full.
-        - name: Fetch the home-infra/prometheus secret group
-          ansible.builtin.set_fact:
-            _aws_secrets_prometheus: "{{ lookup('amazon.aws.secretsmanager_secret', 'home-infra/prometheus', region='eu-central-1') | from_json }}"
-          when: monitoring_enabled | bool
-
-        # Ansible-only: k3s-eso-apps' home-infra/nextcloud-?????? doesn't match this name.
-        - name: Fetch the home-infra/nextcloud-backup secret group
-          ansible.builtin.set_fact:
-            _aws_secrets_nextcloud_backup: "{{ lookup('amazon.aws.secretsmanager_secret', 'home-infra/nextcloud-backup', region='eu-central-1') | from_json }}"
-          when: nextcloud_storage_restic_enabled | bool
-          no_log: true
-
-        - name: Expose the restic repository password
-          ansible.builtin.set_fact:
-            nextcloud_storage_restic_password: "{{ _aws_secrets_nextcloud_backup.restic_password | default('') }}"
-          when: nextcloud_storage_restic_enabled | bool
-          no_log: true
-
-        - name: Expose the individual secret values under their existing variable names
-          ansible.builtin.set_fact:
-            monitoring_ntfy_topic: "{{ _aws_secrets_monitoring.monitoring_ntfy_topic }}"
-            # default(''): the role's own asserts name a missing key.
-            monitoring_github_runner_exporter_token: "{{ _aws_secrets_prometheus.monitoring_github_runner_exporter_token | default('') }}"
-          when: monitoring_enabled | bool
+    # The only Secrets Manager value Ansible consumes; k3s-eso-apps' home-infra/nextcloud-?????? doesn't match this name.
+    - name: Load the restic repository password from AWS Secrets Manager
+      ansible.builtin.set_fact:
+        nextcloud_storage_restic_password: >-
+          {{ (lookup('amazon.aws.secretsmanager_secret', 'home-infra/nextcloud-backup', region='eu-central-1')
+          | from_json).restic_password | default('') }}
+      when: nextcloud_storage_restic_enabled | bool
+      no_log: true
 
   roles:
     - base
@@ -46,14 +20,8 @@
     - unattended_upgrades
     - storage
     # Before nfs_server: exportfs -ra fails while an export's directory doesn't exist yet.
-    - authelia_backup
-    - stalwart_backup
-    - vaultwarden_backup
-    - vikunja_backup
-    - tickbook_backup
-    - minecraft_backup
+    - nfs_accounts
     - laptop_backup
-    - paperless_storage
     - nextcloud_storage
     - nfs_server
     - monitoring

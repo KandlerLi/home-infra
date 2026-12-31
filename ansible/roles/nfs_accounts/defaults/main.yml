@@ -1,0 +1,41 @@
+---
+# The Pods run as exactly these ids: k3s-apps hardcodes them. Before adding one, check it is free on the host (getent).
+nfs_accounts:
+  - name: authelia-backup
+    uid: 984
+    gid: 979
+    dirs:
+      - path: /mnt/red-hdd/authelia-backup
+  - name: stalwart-backup
+    uid: 982
+    gid: 977
+    dirs:
+      - path: /mnt/red-hdd/stalwart-backup
+  - name: vaultwarden-backup
+    uid: 981
+    gid: 976
+    dirs:
+      - path: /mnt/red-hdd/vaultwarden-backup
+  - name: vikunja-backup
+    uid: 974
+    gid: 974
+    dirs:
+      - path: /mnt/red-hdd/vikunja-backup
+  - name: tickbook-backup
+    uid: 973
+    gid: 973
+    dirs:
+      - path: /mnt/red-hdd/tickbook-backup
+  - name: minecraft-backup
+    uid: 980
+    gid: 975
+    dirs:
+      - path: /mnt/red-hdd/minecraft-backup
+  - name: paperless
+    uid: 983
+    gid: 978
+    dirs:
+      # Live documents.
+      - path: /mnt/black-hdd/paperless-media
+        mode: "0750"
+      - path: /mnt/red-hdd/paperless-export

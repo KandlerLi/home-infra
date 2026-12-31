@@ -59,11 +59,10 @@ Service), so it lives in that role instead of here.
   `k3s_ingress_forward_allowed_target_ips` pass the assert: node-1, and
   node-3 for Minecraft (ADR 0036), whose rules DNAT to that node's fixed
   NodePorts, since k3s' servicelb doesn't run on the tainted node.
-- **A rule removed from the list goes into
-  `k3s_ingress_forward_retired_rules`**, in its exact old shape, so the
-  role deletes it: it only touches listed rules, and a stale DNAT earlier
-  in `PREROUTING` would keep matching first. An entry can go once the
-  rule is gone everywhere.
+- **Removing a rule from the list doesn't delete it live**: the role only
+  touches listed rules, and a stale DNAT earlier in `PREROUTING` would keep
+  matching first. Delete it in the same change, with a one-time task in its
+  exact old shape.
 - **Each rule has its own `protocol`**, defaulting to `tcp` (every
   rule needed only tcp until DNS) -- DNS needs both `tcp` and `udp`
   forwarded to the same port, so Blocky's own entry is two rules, not

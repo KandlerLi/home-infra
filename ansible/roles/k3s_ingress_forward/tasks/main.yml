@@ -66,75 +66,6 @@
       {{ item.public_port }} -> {{ item.target_port }}
   register: k3s_ingress_forward_accept_result
 
-# One-time removal of the accept rule's pre-protocol shape.
-- name: Remove the pre-fix FORWARD accept rule shape (always tcp, no protocol in comment)
-  ansible.builtin.iptables:
-    state: absent
-    chain: FORWARD
-    destination: "{{ k3s_ingress_forward_target_ip }}"
-    protocol: tcp
-    destination_port: "{{ item.target_port }}"
-    ctstate:
-      - NEW
-      - ESTABLISHED
-      - RELATED
-    jump: ACCEPT
-    comment: >-
-      k3s_ingress_forward: allow ->
-      {{ k3s_ingress_forward_target_ip }}:{{ item.target_port }}
-  loop: "{{ k3s_ingress_forward_rules }}"
-  loop_control:
-    label: >-
-      {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} -> {{ item.target_port }}
-  when: k3s_ingress_forward_enabled | bool
-  register: k3s_ingress_forward_accept_reconcile_result
-
-# One-time removal of the old DNAT shape: re-applying alone would add a second rule. See history.md.
-- name: Remove the pre-fix DNAT rule shape (no interface restriction)
-  ansible.builtin.iptables:
-    state: absent
-    table: nat
-    chain: PREROUTING
-    protocol: tcp
-    destination_port: "{{ item.public_port }}"
-    jump: DNAT
-    to_destination: "{{ k3s_ingress_forward_target_ip }}:{{ item.target_port }}"
-    # The first rule's exact comment: iptables -C matches comments too.
-    comment: >-
-      k3s_ingress_forward: {{ item.public_port }} ->
-      {{ k3s_ingress_forward_target_ip }}:{{ item.target_port }}
-  loop: "{{ k3s_ingress_forward_rules }}"
-  loop_control:
-    label: >-
-      {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} -> {{ item.target_port }}
-  when: k3s_ingress_forward_enabled | bool
-  register: k3s_ingress_forward_reconcile_result
-
-# One-time removal of the destination-unrestricted shape: see history.md.
-- name: Remove the destination-unrestricted DNAT rule shape (2026-09-05 fix)
-  ansible.builtin.iptables:
-    state: absent
-    table: nat
-    chain: PREROUTING
-    in_interface: "!{{ k3s_ingress_forward_target_bridge }}"
-    protocol: "{{ item.protocol | default('tcp') }}"
-    destination_port: "{{ item.public_port }}"
-    jump: DNAT
-    to_destination: "{{ k3s_ingress_forward_target_ip }}:{{ item.target_port }}"
-    comment: >-
-      k3s_ingress_forward: {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} ->
-      {{ k3s_ingress_forward_target_ip }}:{{ item.target_port }}
-  loop: "{{ k3s_ingress_forward_rules }}"
-  loop_control:
-    label: >-
-      {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} -> {{ item.target_port }}
-  when: k3s_ingress_forward_enabled | bool
-  register: k3s_ingress_forward_dnat_reconcile_result
-
 - name: Relay ingress traffic to k3s via DNAT
   ansible.builtin.iptables:
     state: "{{ 'present' if (k3s_ingress_forward_enabled | bool) else 'absent' }}"
@@ -159,50 +90,6 @@
       {{ item.public_port }} -> {{ item.target_ip | default(k3s_ingress_forward_target_ip) }}:{{ item.target_port }}
   register: k3s_ingress_forward_dnat_result
 
-- name: Remove retired FORWARD accept rules
-  ansible.builtin.iptables:
-    state: absent
-    chain: FORWARD
-    destination: "{{ item.target_ip | default(k3s_ingress_forward_target_ip) }}"
-    protocol: "{{ item.protocol | default('tcp') }}"
-    destination_port: "{{ item.target_port }}"
-    ctstate:
-      - NEW
-      - ESTABLISHED
-      - RELATED
-    jump: ACCEPT
-    comment: >-
-      k3s_ingress_forward: allow {{ item.protocol | default('tcp') }} ->
-      {{ item.target_ip | default(k3s_ingress_forward_target_ip) }}:{{ item.target_port }}
-  loop: "{{ k3s_ingress_forward_retired_rules }}"
-  loop_control:
-    label: >-
-      {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} -> {{ item.target_port }}
-  register: k3s_ingress_forward_retired_accept_result
-
-- name: Remove retired DNAT rules
-  ansible.builtin.iptables:
-    state: absent
-    table: nat
-    chain: PREROUTING
-    in_interface: "!{{ k3s_ingress_forward_target_bridge }}"
-    destination: "{{ ansible_host }}"
-    protocol: "{{ item.protocol | default('tcp') }}"
-    destination_port: "{{ item.public_port }}"
-    jump: DNAT
-    to_destination: "{{ item.target_ip | default(k3s_ingress_forward_target_ip) }}:{{ item.target_port }}"
-    comment: >-
-      k3s_ingress_forward: {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} ->
-      {{ item.target_ip | default(k3s_ingress_forward_target_ip) }}:{{ item.target_port }}
-  loop: "{{ k3s_ingress_forward_retired_rules }}"
-  loop_control:
-    label: >-
-      {{ item.protocol | default('tcp') }}
-      {{ item.public_port }} -> {{ item.target_port }}
-  register: k3s_ingress_forward_retired_dnat_result
-
 - name: Persist iptables rules across reboots
   ansible.builtin.command:
     argv:
@@ -212,9 +99,4 @@
   when: >-
     k3s_ingress_forward_policy_result is changed
     or k3s_ingress_forward_accept_result is changed
-    or k3s_ingress_forward_accept_reconcile_result is changed
-    or k3s_ingress_forward_reconcile_result is changed
-    or k3s_ingress_forward_dnat_reconcile_result is changed
     or k3s_ingress_forward_dnat_result is changed
-    or k3s_ingress_forward_retired_accept_result is changed
-    or k3s_ingress_forward_retired_dnat_result is changed

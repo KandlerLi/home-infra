@@ -12,13 +12,12 @@ The homeserver hosts the k3s cluster; the applications run there
   the reboot-required marker
 - Storage: the `/mnt/black-hdd` and `/mnt/red-hdd` mounts, the host
   directories and service accounts for k3s workloads' data and backups
-  (`*_backup`, `paperless_storage`, `nextcloud_storage`, with restic for
+  (`nfs_accounts`, `laptop_backup`, `nextcloud_storage`, with restic for
   Nextcloud's files), and their NFS exports
 - KVM/QEMU and libvirt with the k3s VMs (`k3s.yml`), and the DNAT relay
   that forwards public ports to the cluster (`k3s_ingress_forward`)
-- Host monitoring agents: node_exporter and Alloy, the ntfy relay,
-  the GitHub runner exporter and the backup-freshness timer; the
-  monitoring server side runs in k3s (ADR 0035)
+- Host monitoring agents: node_exporter, Alloy and the backup-freshness
+  timer; the monitoring server side runs in k3s (ADR 0035)
 - The Blocky IPv6 relay
 - Tang on `rasp`, which unlocks the homeserver's encrypted HDDs at boot
 
@@ -59,8 +58,8 @@ scripts/roll-out.sh apply
 "home-infra-local Identity" section. Running the raw
 `ansible-playbook` command below works too, but only if
 `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` are already exported in
-your shell -- `site.yml`'s own `pre_tasks` read 2 secret groups
-straight from AWS Secrets Manager.)
+your shell -- `site.yml`'s own `pre_tasks` read a secret straight from
+AWS Secrets Manager.)
 
 ```bash
 .venv/bin/ansible-playbook ansible/playbooks/site.yml --ask-become-pass
@@ -185,9 +184,8 @@ itself included, before the old VM was deregistered and torn down.
 [`repo-infra/config.yml`](https://github.com/KandlerLi/repo-infra/blob/main/config.yml)'s `runner: true` flag on a repository
 entry is still the source of truth for which repositories get one; only
 where that list now gets synced to changed (see
-`scripts/sync_github_runner_repositories.py`, which emits
-[`k3s-bootstrap`](https://github.com/KandlerLi/k3s-bootstrap)'s Terraform variable and the monitoring role's
-exporter repo list).
+`scripts/sync_github_runner_repositories.py`, which writes
+[`k3s-bootstrap`](https://github.com/KandlerLi/k3s-bootstrap)'s list of runner scale sets).
 
 ## Backup restore drill
 

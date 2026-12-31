@@ -80,18 +80,6 @@
         - { path: /var/lib/k3s-apps-data/nextcloud-html, owner: 33, group: 33, mode: "0750" }
         - { path: /var/lib/k3s-apps-data/nextcloud-postgres, owner: 70, group: 70, mode: "0700" }
 
-  post_tasks:
-    # Minecraft's world moved to k3s-node-3 (tracker #78); its backups are on the red HDD.
-    - name: Remove the retired Minecraft world copy
-      ansible.builtin.file:
-        path: /var/lib/k3s-apps-data/minecraft
-        state: absent
-    # sankey-export is retired (tickbook draws the Sankey); its directory held only the last ETag.
-    - name: Remove the retired sankey-export state
-      ansible.builtin.file:
-        path: /var/lib/k3s-sankey-export
-        state: absent
-
 # Read off node-1 into a hostvar, never written to disk.
 - name: Retrieve k3s cluster join token
   hosts: k3s_nodes
@@ -141,13 +129,6 @@
       k3s_node_join_token: "{{ hostvars['k3s-node-1'].k3s_node_join_token }}"
       k3s_node_agent_node_taint: "ci=github-runner:NoSchedule"
       k3s_node_agent_node_label: "role=github-runner"
-
-  post_tasks:
-    # The slot runners' hostPath caches; ARC runner Pods use emptyDir only (tracker #53).
-    - name: Remove the retired runner slot caches
-      ansible.builtin.file:
-        path: /var/lib/k3s-github-runner-cache
-        state: absent
 
 - name: Install k3s on the Minecraft node
   hosts: k3s_minecraft_nodes
